@@ -1,0 +1,35 @@
+# Build context: only app/, requirements*.txt and the Dockerfile are needed.
+# Everything large or private stays out (the dataset alone is several GB).
+.git/
+.claude/
+.venv/
+.venv-gpu/
+venv/
+**/__pycache__/
+.pytest_cache/
+.env
+.env.*
+!.env.example
+
+# Data, archives and weights (models are mounted at run time, never baked in)
+dataset/
+dataset.zip
+*.zip
+archive (1)
+archive (1)/
+data/
+models/
+*.pt
+*.pth
+
+# Runtime output and evidence
+logs/
+reports/
+app/explain/output/
+
+# Not needed to serve the API
+tests/
+docs/
+tools/
+*.ipynb
+*.pdf

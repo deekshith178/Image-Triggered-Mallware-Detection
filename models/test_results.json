@@ -1,0 +1,80 @@
+{
+  "model_a": {
+    "epoch": 19,
+    "best_val_auc": 0.9984571838502568
+  },
+  "model_b": {
+    "epoch": 15,
+    "best_val_iou": 0.9635012812541719
+  },
+  "synthetic_test": {
+    "sequential": {
+      "auc_robust": 0.9999999999999999
+    },
+    "offset": {
+      "auc_robust": 1.0
+    },
+    "scattered": {
+      "auc_robust": 0.9999555555555554
+    },
+    "lsb_match": {
+      "auc_robust": 0.9979333333333333
+    },
+    "encrypted": {
+      "auc_robust": 0.9999
+    }
+  },
+  "locator_synthetic_test": {
+    "sequential": {
+      "iou": 0.9976717181225713,
+      "recall": 0.9979851217087937,
+      "precision": 0.9996865767298757
+    },
+    "offset": {
+      "iou": 0.9728285586655966,
+      "recall": 0.9758776113789516,
+      "precision": 0.9950353874681263
+    },
+    "scattered": {
+      "iou": 0.5238439965559324,
+      "recall": 0.6927294526541659,
+      "precision": 0.7643082842685951
+    },
+    "lsb_match": {
+      "iou": 0.9801550834799735,
+      "recall": 0.9874773054132678,
+      "precision": 0.991270648311673
+    },
+    "encrypted": {
+      "iou": 0.9757399951511233,
+      "recall": 0.9877559830357991,
+      "precision": 0.9874627167597848
+    }
+  },
+  "false_alarms_at_0.5": {
+    "clean": 0.006666666666666667,
+    "upscaled_bicubic_x2": 0.016666666666666666
+  },
+  "real_test_per_family": {
+    "ethereum": {
+      "n": 300,
+      "auc_robust": 0.9996888888888888
+    },
+    "html_js": {
+      "n": 300,
+      "auc_robust": 1.0
+    },
+    "js": {
+      "n": 300,
+      "auc_robust": 1.0
+    },
+    "powershell": {
+      "n": 300,
+      "auc_robust": 1.0
+    },
+    "url_ip": {
+      "n": 300,
+      "auc_robust": 0.9944222222222223
+    }
+  }
+}

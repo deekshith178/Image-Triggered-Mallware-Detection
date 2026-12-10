@@ -1,0 +1,7 @@
+# Only for generating the JPEG stego dataset (tools/generate_jpeg_stego.py); the API does not
+# need these. Installed in .venv on 2026-10-22 with user approval.
+#   .venv/Scripts/python -m pip install -r requirements-dataset.txt
+conseal==2025.11    # MPL-2.0, University of Innsbruck: J-UNIWARD, UERD, nsF5 simulators
+jpeglib==1.0.2      # DCT coefficient read/write (libjpeg)
+numba==0.68.0       # required by conseal
+llvmlite==0.50.0    # required by numba

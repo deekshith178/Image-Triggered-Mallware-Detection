@@ -1,0 +1,109 @@
+# StegoShield CI. Runs on a clean checkout: no dataset, no trained checkpoint, no secrets.
+# Tests that need those skip with a printed reason (pytest -rs; markers in pytest.ini).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+  TORCH_INDEX: https://download.pytorch.org/whl/cpu
+
+jobs:
+  tests:
+    name: Backend + dashboard tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+
+      # Node runs the dashboard's pure-JS unit tests and `node --check` syntax checks.
+      # The frontend has no build step (static files served by FastAPI).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install locked dependencies (CPU torch)
+        run: |
+          python -m pip install --upgrade pip
+          TORCH=$(grep -E '^torch==' requirements-lock.txt)
+          TORCHVISION=$(grep -E '^torchvision==' requirements-lock.txt)
+          python -m pip install "$TORCH" "$TORCHVISION" --index-url "$TORCH_INDEX"
+          python -m pip install -r requirements-lock.txt
+
+      - name: Repository hygiene (no data, weights, .env files or credentials)
+        run: python tools/check_repo_hygiene.py
+
+      - name: Compile all Python sources
+        run: python -m compileall -q app data tools tests evaluate.py evaluate_robustness.py reports/generate_final_report.py
+
+      - name: Run test suite
+        run: python -m pytest -p no:cacheprovider --junitxml=pytest-results.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-results
+          path: pytest-results.xml
+
+  dependency-audit:
+    name: Dependency vulnerability audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      # Audits the exact pins without installing them (no torch download).
+      - run: python -m pip install pip-audit
+      - run: pip-audit -r requirements-lock.txt --no-deps --disable-pip --progress-spinner off
+
+  docker:
+    name: Docker image build + liveness/readiness smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose file
+        run: docker compose config --quiet
+      - name: Build image
+        run: docker build -t stegoshield:ci .
+      - name: Run without a checkpoint (expect live but not ready)
+        run: |
+          docker run -d --name stego -p 127.0.0.1:8000:8000 stegoshield:ci
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:8000/health && break
+            sleep 2
+          done
+          echo
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/health)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/ready)" = 503
+          curl -s http://127.0.0.1:8000/ready
+          echo
+          test "$(docker exec stego id -u)" = 10001
+      - name: Analyse a generated PNG in the container
+        run: |
+          docker exec stego python -c "import io,urllib.request,numpy as np; from PIL import Image; b=io.BytesIO(); Image.fromarray(np.random.default_rng(0).integers(0,256,(256,256,3),dtype=np.uint8)).save(b,'PNG'); open('/tmp/x.png','wb').write(b.getvalue())"
+          docker cp stego:/tmp/x.png x.png
+          curl -fsS -F "file=@x.png;type=image/png" http://127.0.0.1:8000/analyze | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['verdict'], d['degraded']); assert d['degraded'] is True"
+      - name: Container logs
+        if: always()
+        run: docker logs stego || true

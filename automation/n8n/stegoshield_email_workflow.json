@@ -1,0 +1,203 @@
+{
+  "name": "StegoShield email image check",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## StegoShield email check\nSetup: docs/email_automation.md\n1. Pick your IMAP credential on 'Email trigger'.\n2. Check the StegoShield address on 'Check image'.\n3. Change the ntfy topic on 'Send popup'.",
+        "height": 150,
+        "width": 380
+      },
+      "name": "Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "postProcessAction": "read",
+        "format": "resolved",
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "name": "Email trigger",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per image attachment (PNG, BMP, JPEG). Everything else in the email is ignored.\nconst okType = /^image\\/(png|jpeg|bmp)$/i, okName = /\\.(png|jpe?g|bmp)$/i;\nconst out = [];\n$input.all().forEach((item, i) => {\n  for (const [key, file] of Object.entries(item.binary || {})) {\n    const name = file.fileName || key;\n    if (!(okType.test(file.mimeType || '') || okName.test(name))) continue;\n    out.push({\n      json: { from: (item.json.from && item.json.from.text) || 'unknown', subject: item.json.subject || '', file: name },\n      binary: { data: file },\n      pairedItem: { item: i },\n    });\n  }\n});\nreturn out;"
+      },
+      "name": "Split images",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8765/analyze",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "name": "Check image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Turns the StegoShield answer into one alert message. CLEAN stays quiet.\nconst src = $('Split images').item.json;\nconst r = $json;\nconst base = 'http://localhost:8765'; // only used to print the report link\nlet verdict = r.verdict, title, priority, tags;\nif (verdict === 'STEGO_DETECTED') { title = 'Hidden data detected'; priority = 5; tags = 'rotating_light'; }\nelse if (verdict === 'UNCERTAIN') { title = 'Image inconclusive'; priority = 3; tags = 'warning'; }\nelse if (verdict === 'CLEAN') { title = 'Image clean'; priority = 1; tags = 'white_check_mark'; }\nelse { verdict = 'ERROR'; title = 'Image could not be checked'; priority = 3; tags = 'x'; }\nconst lines = [`File: ${src.file}`, `From: ${src.from}`, `Subject: ${src.subject}`];\nif (r.assessment && r.assessment.verdict_label) lines.push(`Result: ${r.assessment.verdict_label}`);\nif (Number.isFinite(r.confidence)) lines.push(`Combined score: ${r.confidence.toFixed(2)}`);\nconst why = ((r.decision && r.decision.reasons) || []).filter(x => x.blocking).map(x => x.title);\nif (why.length) lines.push(`Why: ${why.join('; ')}`);\nif (verdict === 'ERROR') lines.push(`Error: ${(r.error && (r.error.message || r.error.description)) || r.detail || 'no answer from StegoShield'}`);\nif (r.report && r.report.html_url) lines.push(`Report: ${base}${r.report.html_url}`);\nif (verdict === 'CLEAN') lines.push('A clean result does not prove the image is safe.');\nreturn { json: { ...src, verdict, alert: verdict !== 'CLEAN', title, priority, tags, message: lines.join('\\n') } };"
+      },
+      "name": "Summarise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.alert }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "Needs a popup?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ntfy.sh/CHANGE-ME-stegoshield-alerts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Title",
+              "value": "={{ $json.title }}"
+            },
+            {
+              "name": "Priority",
+              "value": "={{ String($json.priority) }}"
+            },
+            {
+              "name": "Tags",
+              "value": "={{ $json.tags }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ $json.message }}",
+        "options": {}
+      },
+      "name": "Send popup",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        -80
+      ]
+    }
+  ],
+  "connections": {
+    "Email trigger": {
+      "main": [
+        [
+          {
+            "node": "Split images",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split images": {
+      "main": [
+        [
+          {
+            "node": "Check image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check image": {
+      "main": [
+        [
+          {
+            "node": "Summarise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise": {
+      "main": [
+        [
+          {
+            "node": "Needs a popup?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs a popup?": {
+      "main": [
+        [
+          {
+            "node": "Send popup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

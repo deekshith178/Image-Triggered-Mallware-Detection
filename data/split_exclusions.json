@@ -1,0 +1,1184 @@
+{
+  "format": 1,
+  "audit_tool": "tools/audit_split_hygiene.py",
+  "audit_run_utc": "2026-10-22T08:06:29Z",
+  "rule": "leaked_test_covers: test covers with a pixel-identical or confirmed near-duplicate (pHash <= 6 bits and PSNR >= 30 dB) cover in another split; every test image on such a cover is excluded from 'deleaked' metrics. two_plane_stego: stego images that change bit 1 as well as bit 0; kept as positives, reported separately.",
+  "leaked_test_covers": [
+    {
+      "cover_id": "04021",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04021.png",
+          "match_path": "archive (1)/train/train/clean/03902.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 44.88
+        }
+      ]
+    },
+    {
+      "cover_id": "04102",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04102.png",
+          "match_path": "archive (1)/train/train/clean/03986.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 48.7
+        }
+      ]
+    },
+    {
+      "cover_id": "04122",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04122.png",
+          "match_path": "archive (1)/train/train/clean/02613.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 2,
+          "psnr_db": 49.36
+        }
+      ]
+    },
+    {
+      "cover_id": "04125",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04125.png",
+          "match_path": "archive (1)/train/train/clean/03908.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 43.72
+        }
+      ]
+    },
+    {
+      "cover_id": "04134",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04134.png",
+          "match_path": "archive (1)/train/train/clean/03903.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 4,
+          "psnr_db": 53.16
+        }
+      ]
+    },
+    {
+      "cover_id": "04190",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04190.png",
+          "match_path": "archive (1)/train/train/clean/02645.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 49.97
+        }
+      ]
+    },
+    {
+      "cover_id": "04199",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04199.png",
+          "match_path": "archive (1)/train/train/clean/03903.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 100.1
+        }
+      ]
+    },
+    {
+      "cover_id": "04211",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04211.png",
+          "match_path": "archive (1)/train/train/clean/03908.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 44.4
+        }
+      ]
+    },
+    {
+      "cover_id": "04267",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04267.png",
+          "match_path": "archive (1)/train/train/clean/03840.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 47.37
+        }
+      ]
+    },
+    {
+      "cover_id": "04278",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04278.png",
+          "match_path": "archive (1)/train/train/clean/02682.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 49.16
+        }
+      ]
+    },
+    {
+      "cover_id": "04286",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04286.png",
+          "match_path": "archive (1)/train/train/clean/03931.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 2,
+          "psnr_db": 40.45
+        }
+      ]
+    },
+    {
+      "cover_id": "04300",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04300.png",
+          "match_path": "archive (1)/train/train/clean/02693.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 44.86
+        }
+      ]
+    },
+    {
+      "cover_id": "04366",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04366.png",
+          "match_path": "archive (1)/train/train/clean/02720.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 67.56
+        }
+      ]
+    },
+    {
+      "cover_id": "04376",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04376.png",
+          "match_path": "archive (1)/train/train/clean/03895.png",
+          "match_group": "train",
+          "kind": "identical",
+          "phash_distance": 0,
+          "psnr_db": null
+        }
+      ]
+    },
+    {
+      "cover_id": "04401",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04401.png",
+          "match_path": "archive (1)/train/train/clean/03943.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 2,
+          "psnr_db": 39.29
+        },
+        {
+          "test_path": "archive (1)/test/test/clean/04401.png",
+          "match_path": "archive (1)/train/train/clean/03967.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 4,
+          "psnr_db": 37.29
+        }
+      ]
+    },
+    {
+      "cover_id": "04732",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04732.png",
+          "match_path": "archive (1)/train/train/clean/02546.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 52.04
+        }
+      ]
+    },
+    {
+      "cover_id": "04737",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/04737.png",
+          "match_path": "archive (1)/train/train/clean/02623.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 71.07
+        }
+      ]
+    },
+    {
+      "cover_id": "05473",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/05473.png",
+          "match_path": "archive (1)/train/train/clean/02920.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 31.62
+        }
+      ]
+    },
+    {
+      "cover_id": "05485",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/05485.png",
+          "match_path": "archive (1)/val/val/clean/06966.png",
+          "match_group": "val",
+          "kind": "identical",
+          "phash_distance": 0,
+          "psnr_db": null
+        }
+      ]
+    },
+    {
+      "cover_id": "05975",
+      "matches": [
+        {
+          "test_path": "archive (1)/test/test/clean/05975.png",
+          "match_path": "archive (1)/train/train/clean/02610.png",
+          "match_group": "train",
+          "kind": "near_duplicate",
+          "phash_distance": 0,
+          "psnr_db": 44.24
+        }
+      ]
+    }
+  ],
+  "two_plane_stego": [
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04029_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 31363
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04059_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 45844
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04059_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 120204
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04081_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 129334
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04082_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 134141
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04089_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 43539
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04126_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 39968
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04130_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 120648
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04132_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 89409
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04141_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 76057
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04157_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 30036
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04164_html_0.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 129655
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04203_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 12371
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04206_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 44156
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04233_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 59262
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04243_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 122293
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04247_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 4437
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04257_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 125448
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04272_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 127238
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04279_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 27351
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04289_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 41304
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04292_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 53839
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04323_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 117882
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04337_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 59730
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04342_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 90817
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04361_html_0.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 129642
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04383_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 53489
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04396_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 3442
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04397_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 39718
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04401_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 42173
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04414_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 125187
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04418_html_0.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 125591
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04419_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 66405
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04425_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 7928
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04445_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 39144
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04463_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 82905
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04481_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 50016
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04498_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 114798
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04512_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 59293
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04529_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 80593
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04537_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 59609
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04541_html_0.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 125748
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04561_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 110122
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04566_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 41860
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04583_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 116981
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04586_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 113151
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04650_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 4433
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04676_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 30001
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04684_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 114314
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04694_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 106561
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04695_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 71201
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04761_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 59931
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04781_html_0.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 11136
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04791_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 88106
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04796_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 24328
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04804_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 11924
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04805_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 8152
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04836_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 4739
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04842_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 88170
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04853_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 119616
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04861_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 90337
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04881_html_0.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 10041
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04888_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 116463
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04899_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 61032
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04905_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 114580
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04912_html_1.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 121034
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04915_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 2795
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04931_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 58108
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04935_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 25552
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04949_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 38129
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04967_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 91441
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04969_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 4556
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04970_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 130004
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04973_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 10068
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04976_html_1.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 126958
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_04985_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 38717
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05033_html_0.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 10041
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05043_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 42147
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05068_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 30428
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05083_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 88060
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05084_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 81601
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05094_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 4709
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05099_html_0.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 124975
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05109_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 47090
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05151_html_1.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 127583
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05162_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 41761
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05171_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 83459
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05174_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 60486
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05187_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 42427
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05197_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 137822
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05203_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 123205
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05230_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 128622
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05264_html_0.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 124256
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05264_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 133329
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05274_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 4763
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05304_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 67245
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05325_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 117137
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05330_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 109728
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05335_html_1.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 122076
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05339_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 52625
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05361_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 106965
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05362_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 116049
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05365_html_0.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 53222
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05400_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 132659
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05405_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 5836
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05416_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 59017
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05419_html_0.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 10041
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05453_html_1.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 124821
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05492_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 38717
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05513_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 59175
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05514_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 42791
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05520_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 59607
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05533_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 108729
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05540_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 21890
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05568_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 133816
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05613_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 49091
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05632_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 38109
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05639_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 106716
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05706_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 115194
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05718_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 42005
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05724_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 37991
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05731_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 43499
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05740_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 120254
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05745_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 100213
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05755_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 88916
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05788_html_1.png",
+      "manifests": "test_b64",
+      "family": "html_js",
+      "high_changed": 124875
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05790_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 109555
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05800_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 4650
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05805_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 41264
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05807_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 126618
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05812_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 128529
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05822_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 30889
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05855_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 106555
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05862_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 53752
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05864_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 61641
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05875_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 135123
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05891_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 116937
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05891_js_1.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 117177
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05913_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 8067
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05938_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 49192
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05949_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 126896
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_b64/image_05976_js_0.png",
+      "manifests": "test_b64",
+      "family": "js",
+      "high_changed": 129752
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_zip/image_04164_html_0.png",
+      "manifests": "test_zip",
+      "family": "html_js",
+      "high_changed": 114342
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_zip/image_04361_html_0.png",
+      "manifests": "test_zip",
+      "family": "html_js",
+      "high_changed": 113173
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_zip/image_04541_html_0.png",
+      "manifests": "test_zip",
+      "family": "html_js",
+      "high_changed": 30933
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_zip/image_04912_html_1.png",
+      "manifests": "test_zip",
+      "family": "html_js",
+      "high_changed": 31201
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_zip/image_05099_html_0.png",
+      "manifests": "test_zip",
+      "family": "html_js",
+      "high_changed": 106789
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_zip/image_05264_html_0.png",
+      "manifests": "test_zip",
+      "family": "html_js",
+      "high_changed": 31012
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_zip/image_05335_html_1.png",
+      "manifests": "test_zip",
+      "family": "html_js",
+      "high_changed": 30933
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_zip/image_05453_html_1.png",
+      "manifests": "test_zip",
+      "family": "html_js",
+      "high_changed": 106853
+    },
+    {
+      "rel_path": "archive (1)/test/test/stego_zip/image_05788_html_1.png",
+      "manifests": "test_zip",
+      "family": "html_js",
+      "high_changed": 31152
+    }
+  ]
+}

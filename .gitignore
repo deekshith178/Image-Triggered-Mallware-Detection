@@ -1,0 +1,99 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.tox/
+
+# Virtual environments
+venv/
+env/
+.env/
+.venv/
+.venv-gpu/
+ENV/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Model weights (large binary files)
+*.pt
+*.pth
+*.ckpt
+*.h5
+*.pkl
+*.bin
+*.onnx
+*.pb
+*.caffemodel
+*.npy
+*.npz
+
+# Large data files
+data/raw/
+data/processed/
+*.csv
+*.parquet
+
+# Logs and outputs
+logs/
+*.log
+outputs/
+runs/
+wandb/
+mlruns/
+reports/*
+!reports/__init__.py
+!reports/generate_final_report.py
+
+# Test cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+.antigravity/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temp text outputs
+env_check.txt
+install_out.txt
+pytest_out.txt
+spatial_train_out.txt
+
+# Datasets and archives: never committed (provenance in docs/reproducibility.md).
+# `archive (1)` is an NTFS junction to dataset/, so it is listed with and without the slash.
+dataset/
+dataset.zip
+*.zip
+archive (1)/
+archive (1)
+# NINJA JPEG dataset (images, DCT arrays, histograms; ~1.9 GB), kept local like dataset/.
+jpeg dataset/
+
+# Runtime output: Grad-CAM overlays of user uploads (pruned after the retention period)
+app/explain/output/
+
+# Secrets and local configuration (copy .env.example to .env)
+.env
+.env.*
+!.env.example
+
+# Independent projects
+portfolio/
+
+# Training outputs downloaded from Kaggle / Colab (checked and installed with tools/install_jpeg_cnn.py)
+downloads/

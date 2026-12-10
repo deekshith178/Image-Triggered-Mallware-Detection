@@ -1,0 +1,32 @@
+# Local development deployment (docs/deployment_docker.md). CPU only; no GPU is assumed.
+#   docker compose up --build
+#   curl http://127.0.0.1:8000/health   # liveness
+#   curl http://127.0.0.1:8000/ready    # model readiness (503 without models/spatial_srnet.pt)
+services:
+  stegoshield-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: stegoshield:dev
+    container_name: stegoshield_api
+    ports:
+      # Localhost only: the API has no authentication.
+      - "127.0.0.1:${STEGOSHIELD_PORT:-8000}:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      # Checkpoints stay outside the image and outside Git.
+      - ./models:/app/models:ro
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 3G

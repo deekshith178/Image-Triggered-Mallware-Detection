@@ -1,0 +1,178 @@
+{
+  "name": "abstain-v4 (abstain-v3 pixel rules; DCTR score can say CLEAN for grayscale quality-75 512 px JPEGs, never STEGO)",
+  "stego_threshold": 0.4913,
+  "clean_threshold": 0.4913,
+  "thresholds_source": "fitted on validation data (2000 clean / 6000 stego), SRNet max over non-uniform tiles: the conformal (n+1) policy fit at false-alarm target 0.1% / miss target 5.0% admits any threshold >= 0.475; kept at 0.4913 because upscaled copies of validation clean covers reach 0.4820 (0.475 would flag 32-33 of 200 bicubic/bilinear/nearest x2 copies, 0.4913 flags none); payload-structure rule counted (rates are for the whole policy)",
+  "required_branches": [
+    "spatial_dl",
+    "classical"
+  ],
+  "payload_override": true,
+  "payload_evidence_threshold": 5.0,
+  "require_payload_check": true,
+  "abstain_on_unsupported_input": true,
+  "min_image_side": 256,
+  "abstain_on_resampled_input": true,
+  "resampling_threshold": 0.91,
+  "spatial_model_sha256": "e10dbbaa473d6ad61912cad15a0ce625c2eeeae007b8c8ad10b10c2e3aace3a1",
+  "validation": {
+    "split": "val",
+    "manifest": "data/processed/manifest_val.csv",
+    "n_clean": 2000,
+    "n_stego": 6000,
+    "alpha": 0.001,
+    "beta": 0.05,
+    "fit_mode": "policy",
+    "clean_false_alarm_rate": 0.0,
+    "stego_miss_rate": 0.000333,
+    "clean_abstention_rate": 0.0,
+    "stego_abstention_rate": 0.0,
+    "uncertainty_region_empty": true,
+    "spatial_checkpoint": "spatial_srnet.pt",
+    "spatial_aggregation": "max over non-uniform tiles",
+    "near_uniform_min_fraction": 0.95,
+    "fitted_utc": "2026-10-16T11:37:33Z",
+    "scope": "in-sample rates on validation images of this project's dataset; the payload-structure rule counted; not a per-image probability of error",
+    "threshold_choice": "kept 0.4913 (conformal minimum 0.475)"
+  },
+  "secondary_trigger_threshold": null,
+  "secondary_model_sha256": null,
+  "secondary_validation": {},
+  "band_decides_stego": false,
+  "band_stego_validation": {
+    "decided": "2026-10-22, tools/compare_false_alarm_fixes.py (candidate C1, chosen by the pre-set rule on the external validation half)",
+    "external_val_clean": {
+      "images": 1200,
+      "source": "COCO val2017 + DIV2K HR (no overlap with NINJA or the project data)",
+      "false_stego_before": 319,
+      "false_stego_after": 0,
+      "uncertain_after": 327
+    },
+    "ninja_covers_frozen_test": {
+      "images": 897,
+      "false_stego_before": 109,
+      "false_stego_after": 1,
+      "uncertain_before": 27,
+      "uncertain_after": 135
+    },
+    "project_test_deleaked": {
+      "false_stego": 0,
+      "stego_called_clean": 1,
+      "stego_moved_to_uncertain": 1
+    },
+    "evasion_set_stego_800": {
+      "stego_before": 386,
+      "stego_after": 45,
+      "uncertain_after": 341,
+      "clean_unchanged": 414
+    },
+    "scope": "measured rates on these image sets; not a per-image probability of error"
+  },
+  "jpeg_stego_threshold": 0.9508,
+  "jpeg_clean_threshold": 0.2736,
+  "jpeg_model_sha256": "6ea4490db2d58520347d9c8517c8bddd19786cf91fe8069d1aed127062b0e490",
+  "jpeg_scope": {
+    "mode": "L",
+    "quality": 75,
+    "width": 512,
+    "height": 512
+  },
+  "jpeg_validation": {
+    "fitted_on": "ALASKA val split (2,703 covers x J-UNIWARD, UERD, nsF5 at 0.4 bpnzAC)",
+    "alpha": 0.01,
+    "beta": 0.1,
+    "val_in_sample": {
+      "n_clean": 2703,
+      "n_stego": 8109,
+      "clean_above_stego_line": 0.009619,
+      "stego_miss_rate": 0.063756,
+      "clean_uncertain_rate": 0.315205
+    },
+    "clean_threshold_by_method": {
+      "JUNIWARD": 0.2736,
+      "UERD": 0.2922,
+      "nsF5": 0.9592
+    },
+    "test_once": {
+      "clean": {
+        "n": 2700,
+        "STEGO": 20,
+        "CLEAN": 1847,
+        "UNCERTAIN": 833
+      },
+      "stego": {
+        "n": 8100,
+        "STEGO": 3100,
+        "CLEAN": 524,
+        "UNCERTAIN": 4476
+      },
+      "by_method": {
+        "JUNIWARD": {
+          "n": 2700,
+          "STEGO": 319,
+          "CLEAN": 281,
+          "UNCERTAIN": 2100
+        },
+        "UERD": {
+          "n": 2700,
+          "STEGO": 288,
+          "CLEAN": 239,
+          "UNCERTAIN": 2173
+        },
+        "nsF5": {
+          "n": 2700,
+          "STEGO": 2493,
+          "CLEAN": 4,
+          "UNCERTAIN": 203
+        }
+      },
+      "bootstrap_95": {
+        "clean_false_stego": [
+          0.0044,
+          0.0107
+        ],
+        "stego_called_clean": [
+          0.0579,
+          0.0719
+        ],
+        "clean_uncertain": [
+          0.2908,
+          0.3244
+        ],
+        "stego_uncertain": [
+          0.5427,
+          0.5623
+        ]
+      }
+    },
+    "independent_clean": {
+      "manifest": "data/raw/independent_clean/manifest_ext_val.csv",
+      "conversion": "centre square crop, Lanczos resize to 512, grayscale, PIL quality 75",
+      "all": {
+        "n": 1200,
+        "errors": 0,
+        "STEGO": 127,
+        "CLEAN": 697,
+        "UNCERTAIN": 376
+      },
+      "coco": {
+        "n": 750,
+        "errors": 0,
+        "STEGO": 88,
+        "CLEAN": 490,
+        "UNCERTAIN": 172
+      },
+      "div2k": {
+        "n": 450,
+        "errors": 0,
+        "STEGO": 39,
+        "CLEAN": 207,
+        "UNCERTAIN": 204
+      }
+    },
+    "jpeg_decides_stego": "false: the independent clean check crossed the STEGO line on 10.6% (127 / 1,200) vs 0.74% on ALASKA test, so a high score gives UNCERTAIN",
+    "scope": "grayscale JPEG, exact IJG quality 75, 512x512; class-conditional rates on ALASKA; independent clean JPEGs measured (report-only), independent stego JPEGs not"
+  },
+  "jpeg_decides_stego": false,
+  "schema_version": 1
+}

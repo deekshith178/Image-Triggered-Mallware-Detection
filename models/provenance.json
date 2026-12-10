@@ -1,0 +1,61 @@
+{
+  "recorded_utc": "2026-10-16",
+  "dataset_name": "StegoShield PNG script-payload LSB dataset (dataset.zip)",
+  "dataset_archive_sha256": "f18bf40ea100ee6d93f8cd0f3efb83889a0d41308dac33c5ce54e61f9c1497b1",
+  "dataset_archive_bytes": 1620753281,
+  "dataset_information_csv_sha256": "575ef615983d5504d5380d9c38d23d3c15c823c079d8edab6e8369449ebbc5c8",
+  "dataset_origin": "Supplied by the project owner as dataset.zip. Original author, source URL and licence are not recorded in this repository.",
+  "dataset_licence": "unknown - confirm with the dataset owner before redistributing images or results derived from them",
+  "dataset_splits": "Pre-split in the archive: train 16,000 (4,000 clean + 12,000 stego), val 8,000 (2,000 + 6,000), test 8,000 (2,000 + 6,000); test_b64 and test_zip re-embed the same 2,000 test covers (6,000 stego each)",
+  "payload_families": [
+    "js",
+    "html_js",
+    "powershell",
+    "ethereum",
+    "url_ip"
+  ],
+  "embedding": "Spatial LSB replacement in RGB PNG, raster order from (0,0), bits B,G,R per pixel, MSB-first bytes, 64-bit big-endian length header (measured, see docs/sequential_lsb_detector.md)",
+  "known_dataset_issue": "Clean covers are RGBA with text/dpi metadata; stego files are RGB without metadata. Models must not see mode, alpha, metadata or file size (docs/robustness_testing.md).",
+  "spatial_checkpoint_file": "spatial_srnet.pt",
+  "spatial_checkpoint_sha256": "e10dbbaa473d6ad61912cad15a0ce625c2eeeae007b8c8ad10b10c2e3aace3a1",
+  "spatial_checkpoint_run": "srnet-tpu-256-run2 (StegoShield_Colab_TPU.ipynb), best epoch 4 of an early-stopped 30-epoch budget",
+  "spatial_training_seed": 42,
+  "spatial_training_runtime": "torch 2.9.0+cpu with torch_xla 2.9.0, single Colab TPU device",
+  "spatial_best_val_auc": 0.742,
+  "spatial_best_val_acc_percent": 73.26,
+  "spatial_val_majority_baseline_percent": 75.0,
+  "spatial_model_licence": "Trained in this project from the dataset above; inherits the dataset's unknown licence terms",
+  "jpeg_dctr_model": {
+    "file": "jpeg_dctr.npz",
+    "sha256": "6ea4490db2d58520347d9c8517c8bddd19786cf91fe8069d1aed127062b0e490",
+    "role": "display-only; never fused, never part of the verdict",
+    "trained_by": "StegoShield_Colab_JPEG_DCTR.ipynb (tools/build_colab_jpeg_dctr_notebook.py), Colab CPU",
+    "installed": "2026-10-24",
+    "dataset": "ALASKA v2 512x512 grayscale QF75 (alaska.utt.fr, CC BY-NC-ND 4.0) + J-UNIWARD/UERD/nsF5 at 0.4 bpnzAC (conseal 2025.11)",
+    "splits": "grouped by cover, 70/15/15, seed 42; 6,000 seeded train covers used; all 2,703 val and 2,700 test covers",
+    "selection": "C=0.1 by validation AUC 0.9206 (not at grid edge, converged); threshold 0.5334 = minimum validation P_E",
+    "test": {
+      "auc": 0.9228,
+      "auc_ci95": [
+        0.9178,
+        0.9278
+      ],
+      "p_e": 0.1543,
+      "fpr": 0.1211,
+      "tpr": 0.8125,
+      "per_method_auc": {
+        "JUNIWARD": 0.8853,
+        "UERD": 0.8886,
+        "nsF5": 0.9946
+      },
+      "n_cover": 2700,
+      "n_stego": 8100
+    },
+    "validated_scope": "grayscale JPEG, quality 75; other qualities are scored with an 'unvalidated' note",
+    "licence": "inherits the ALASKA dataset's CC BY-NC-ND 4.0 terms",
+    "replaces": {
+      "model": "NINJA-trained DCTR (sha256 5c027d7c1108f7a9\u2026, test AUC 0.66099)",
+      "note": "that file was overwritten before a backup was made and cannot be rebuilt (the NINJA images were removed); its measured results remain in docs/jpeg_dctr.md and reports/jpeg_dctr/"
+    }
+  }
+}
