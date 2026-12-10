@@ -1,9 +1,9 @@
 """
-Analysis records and downloadable analysis reports for the StegoShield API.
+Analysis records and downloadable reports for the image analysis API.
 
 What this module keeps, and for how long (see docs/analysis_reports.md):
 
-* Uploaded bytes are never written to disk by StegoShield and are dropped when the request
+* Uploaded bytes are never written to disk by the service and are dropped when the request
   ends. Only their SHA-256, size, decoded format and dimensions are recorded.
 * Each `POST /analyze` result is kept **in memory** for `RETENTION_SECONDS` (default 1 h,
   env `STEGOSHIELD_RETENTION_SECONDS`), at most `MAX_RECORDS` entries (default 50, env
@@ -30,7 +30,7 @@ import time
 import unicodedata
 from datetime import datetime, timezone
 
-APP_NAME = "StegoShield"
+APP_NAME = "AI-Powered Image-Triggered Malware Detection"
 API_VERSION = "1.0.0"
 REPORT_SCHEMA_VERSION = 1
 
@@ -669,7 +669,7 @@ def build_report(record: dict) -> dict:
     gradcam = explanation.get("gradcam_b64") or ""
     fusion = result.get("fusion") or {}
     return {
-        "report_type": "StegoShield automated image analysis report",
+        "report_type": f"{APP_NAME} — automated image analysis report",
         "schema_version": REPORT_SCHEMA_VERSION,
         "analysis_id": record["analysis_id"],
         "analysed_at_utc": record["analysed_at_utc"],
@@ -989,10 +989,10 @@ def render_html(report: dict) -> str:
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>StegoShield analysis report {_e(report.get('analysis_id'))}</title>
+<title>{_e(APP_NAME)} — analysis report {_e(report.get('analysis_id'))}</title>
 <style>{REPORT_CSS}</style></head>
 <body><main>
-<h1>StegoShield automated image analysis report</h1>
+<h1>{_e(APP_NAME)} — automated image analysis report</h1>
 <p class="muted">Report schema {_e(report.get('schema_version'))}. Print this page or save it as PDF from the browser to archive it.</p>
 <div class="verdict {style}"><span class="muted">Outcome</span><br><strong>{_e(res.get('verdict_label'))}</strong>
 <p>Combined score {_e(res.get('confidence'))} — {_e(res.get('confidence_kind'))}.{' Degraded analysis: not every detector contributed.' if res.get('degraded') else ''}</p>{why_uncertain}</div>

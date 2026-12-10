@@ -212,7 +212,7 @@ def test_pwa_manifest_endpoints():
         assert response.status_code == 200
         assert "application/manifest+json" in response.headers["content-type"]
         manifest = response.json()
-        assert manifest["name"] == "StegoShield — Steganography Detection"
+        assert manifest["name"] == "AI-Powered Image-Triggered Malware Detection"
         assert manifest["display"] == "standalone"
         assert "icons" in manifest and len(manifest["icons"]) >= 2
         assert "share_target" in manifest
@@ -225,7 +225,7 @@ def test_pwa_service_worker_endpoint():
     assert response.status_code == 200
     assert "application/javascript" in response.headers["content-type"]
     assert response.headers.get("service-worker-allowed") == "/"
-    assert "stegoshield-shell-v23" in response.text
+    assert "stegoshield-shell-v24" in response.text
     assert "/static/analysis-view.js" in response.text
     assert "/report" in response.text
     assert "/share-target" in response.text

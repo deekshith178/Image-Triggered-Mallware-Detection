@@ -1,12 +1,12 @@
 /* StegoShield Service Worker - PWA & Web Share Target Handler */
-const CACHE_NAME = 'stegoshield-shell-v23';
+const CACHE_NAME = 'stegoshield-shell-v24';
 const SHARED_CACHE = 'stegoshield-shared-v1';
 
 const PRECACHE_ASSETS = [
   '/',
-  '/static/dashboard.css?v=23',
-  '/static/analysis-view.js?v=23',
-  '/static/dashboard.js?v=23',
+  '/static/dashboard.css?v=24',
+  '/static/analysis-view.js?v=24',
+  '/static/dashboard.js?v=24',
   '/static/manifest.webmanifest',
   '/static/icons/icon.svg',
   '/static/icons/icon-192.png',

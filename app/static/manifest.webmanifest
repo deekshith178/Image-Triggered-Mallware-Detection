@@ -1,6 +1,6 @@
 {
-  "name": "StegoShield — Steganography Detection",
-  "short_name": "StegoShield",
+  "name": "AI-Powered Image-Triggered Malware Detection",
+  "short_name": "Image Analysis",
   "description": "Multi-technique steganography forensics workspace detecting hidden script and reconnaissance payloads.",
   "start_url": "/",
   "scope": "/",

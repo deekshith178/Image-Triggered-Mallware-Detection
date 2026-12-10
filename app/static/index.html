@@ -4,20 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#14352a">
-  <meta name="description" content="Inspect images for hidden data with StegoShield's statistical and deep-learning analysis.">
+  <meta name="description" content="Detect hidden data in images and inspect recovered payloads with statistical and deep-learning analysis.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="StegoShield">
+  <meta name="apple-mobile-web-app-title" content="Image Analysis">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
-  <title>Image analysis · StegoShield</title>
+  <title>AI-Powered Image-Triggered Malware Detection</title>
   <script>try{var t=localStorage.getItem("stegoshield-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
-  <link rel="stylesheet" href="/static/dashboard.css?v=23">
-  <script src="/static/analysis-view.js?v=23" defer></script>
-  <script src="/static/dashboard.js?v=23" defer></script>
+  <link rel="stylesheet" href="/static/dashboard.css?v=24">
+  <script src="/static/analysis-view.js?v=24" defer></script>
+  <script src="/static/dashboard.js?v=24" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#workspace">Skip to analysis</a>
@@ -41,7 +41,7 @@
 </defs></svg>
 <header class="app-header">
   <div class="header-inner">
-    <a class="brand" href="/" aria-label="StegoShield home"><span class="brand-mark"><svg class="icon"><use href="#shield"/></svg></span>StegoShield</a>
+    <a class="brand" href="/" aria-label="AI-Powered Image-Triggered Malware Detection home"><span class="brand-mark"><svg class="icon"><use href="#shield"/></svg></span><span>AI-Powered Image-Triggered Malware Detection</span></a>
     <nav class="header-nav" aria-label="Main">
       <a class="nav-link active" href="#workspace" aria-current="page">Image Analysis</a>
       <a class="nav-link" href="/docs" target="_blank" rel="noopener">API Docs<span class="external" aria-hidden="true">↗</span></a>
@@ -55,7 +55,7 @@
       <noscript><p class="notice service-notice">Enable JavaScript to upload an image and view analysis results in this workspace.</p></noscript>
       <section class="intro" aria-labelledby="pageTitle">
         <h1 id="pageTitle">Detect hidden data in images.</h1>
-        <p>Analyze images for potential steganographic content with multiple detection methods.</p>
+        <p>Detect steganographic content and inspect recovered payloads using static analysis.</p>
       </section>
       <div id="serviceNotice" class="notice service-notice" role="status" hidden></div>
       <section id="workspace" class="workspace" aria-labelledby="workspaceTitle">
@@ -166,7 +166,7 @@
         <dl class="model-list"><div><dt>Statistical engine</dt><dd id="classicalHealth">Checking</dd></div><div><dt>Spatial model</dt><dd id="spatialHealth">Checking</dd></div><div><dt>JPEG model (CNN)</dt><dd id="jpegHealth">Checking</dd></div><div><dt>JPEG detector (DCTR)</dt><dd id="jpegDctrHealth">Checking</dd></div><div><dt>JPEG detector (CNN)</dt><dd id="jpegCnnHealth">Checking</dd></div></dl>
         <button id="refreshHealth" class="text-button" type="button"><svg class="icon"><use href="#refresh"/></svg>Refresh status</button>
       </div></details>
-      <footer class="page-footer"><span>StegoShield</span><a href="/docs" target="_blank" rel="noopener">API ↗</a></footer>
+      <footer class="page-footer"><span>AI-Powered Image-Triggered Malware Detection</span><a href="/docs" target="_blank" rel="noopener">API ↗</a></footer>
     </main>
 <div class="sr-only" id="announcement" role="status" aria-live="polite"></div>
 </body>

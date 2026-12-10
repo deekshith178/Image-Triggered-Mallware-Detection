@@ -1,4 +1,4 @@
-# StegoShield — Current Plan
+# AI-Powered Image-Triggered Malware Detection — Current Plan
 
 Updated 2026-12-11. This is the authoritative worklist, paired with PROGRESS.md.
 The former plan1.md worklist is consolidated here; it is no longer required for orientation.

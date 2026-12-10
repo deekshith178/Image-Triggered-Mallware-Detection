@@ -56,8 +56,8 @@ from app.explain.localization import LocalizationUnavailable
 from app.image_validation import MAX_UPLOAD_BYTES, ImageValidationError, validate_image_bytes
 
 app = FastAPI(
-    title="StegoShield Steganography Detection API",
-    description="Multi-Branch Steganography Detection API (Classical Statistical + Spatial SRNet + JPEGNet)",
+    title=reports.APP_NAME,
+    description="Detect hidden data in images and statically triage recovered payloads.",
     version="1.0.0"
 )
 
@@ -189,12 +189,12 @@ async def log_requests(request: Request, call_next):
 
 @app.get("/", response_class=HTMLResponse, tags=["Dashboard"])
 async def read_dashboard():
-    """Serve the StegoShield web dashboard user interface."""
+    """Serve the image analysis dashboard."""
     index_path = os.path.join(static_dir, "index.html")
     if os.path.isfile(index_path):
         with open(index_path, "r", encoding="utf-8") as f:
             return HTMLResponse(content=f.read())
-    return HTMLResponse(content="<h1>StegoShield API Running</h1><p>Visit <a href='/docs'>/docs</a> for Swagger UI.</p>")
+    return HTMLResponse(content=f"<h1>{reports.APP_NAME}</h1><p>Visit <a href='/docs'>/docs</a> for Swagger UI.</p>")
 
 @app.get("/manifest.webmanifest", include_in_schema=False)
 @app.get("/manifest.json", include_in_schema=False)
@@ -430,7 +430,7 @@ def _check_declared_type(file: UploadFile) -> None:
         raise HTTPException(status_code=400, detail="Invalid file name.")
     if content_type in REJECTED_CONTENT_TYPES:
         raise HTTPException(status_code=415, detail=(
-            f"Content type '{content_type}' is not an image format StegoShield analyses."))
+            f"Content type '{content_type}' is not a supported image format."))
     if not content_type.startswith("image/") and not filename.lower().endswith(ALLOWED_EXTS):
         raise HTTPException(status_code=400, detail="Invalid file type. Upload a valid image file (PNG, JPEG, BMP).")
 

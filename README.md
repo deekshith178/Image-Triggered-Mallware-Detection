@@ -1,4 +1,4 @@
-# StegoShield — Multi-Branch Steganography Detection & Explainability Framework
+# AI-Powered Image-Triggered Malware Detection
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
 [![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0+-EE4C2C.svg)](https://pytorch.org/)
@@ -6,7 +6,7 @@
 
 **Docs for running it:** [setup, tests and troubleshooting](#-quickstart-guide) · [reproducibility: versions, checkpoint hashes, dataset provenance, seeds](docs/reproducibility.md) · [Docker deployment, health/readiness, resources](docs/deployment_docker.md) · [configuration](.env.example)
 
-StegoShield is a multi-branch steganography detection framework that identifies hidden data insertions in digital images. It unifies classical statistical steganalysis (Chi-Square attack, RS Analysis, Sample Pair Analysis) with a spatial deep residual network (**SRNet**) and a frequency-domain convolutional network (**JPEGNet**), fusing the branch outputs into one verdict with a Grad-CAM explanation.
+The application detects hidden data in images and performs static triage of recovered payloads. Its verdicts describe evidence of steganography. The analysis is limited to the image and recovered content. It combines classical statistical steganalysis (Chi-Square, RS Analysis, and Sample Pair Analysis) with a spatial deep residual network (**SRNet**) and JPEG-domain analysis. Grad-CAM shows which regions influenced the spatial model.
 
 Classical estimators are strong against naive LSB embedding but degrade sharply as the embedding rate falls or the embedding becomes content-adaptive; the deep branch exists to cover that gap. Whether it does so **on this dataset** is a measured question — see [`reports/final_report.md`](reports/final_report.md).
 
@@ -284,7 +284,7 @@ Readiness. Loads the spatial checkpoint with restricted unpickling and reports e
 
 ## 🔒 Security, Ethics & Defensive Disclaimer
 
-StegoShield is developed for **defensive steganalysis**, digital media forensics, and content authenticity verification.
+The application is developed for **defensive steganalysis** and digital media forensics.
 
 - **Scope limitation**: it detects the statistical *presence* of embedded data. It does not decrypt, extract, exploit, or execute payload contents, and a positive verdict is not evidence of malicious intent.
 - **False positives**: calibrate any deployment decision against the measured FPR on clean covers reported in `reports/final_report.md`, not against the accuracy headline.

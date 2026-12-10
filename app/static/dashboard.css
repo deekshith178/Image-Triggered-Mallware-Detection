@@ -48,7 +48,7 @@ svg.icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;s
 .app-header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
 .header-inner{max-width:1120px;margin:0 auto;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;gap:16px}
 .brand{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;letter-spacing:-.2px;text-decoration:none}
-.brand-mark{width:32px;height:32px;border-radius:10px;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center}
+.brand-mark{width:32px;height:32px;flex-shrink:0;border-radius:10px;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center}
 .brand-mark .icon{width:18px;height:18px;stroke-width:2}
 .header-nav{display:flex;align-items:center;gap:4px}
 .nav-link{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 12px;border-radius:10px;border:0;background:none;color:var(--muted);text-decoration:none;font-weight:500;transition:background .15s,color .15s}
@@ -286,12 +286,13 @@ main{max-width:1120px;margin:0 auto;padding:0 24px 40px}
 }
 @media(max-width:640px){
   .header-inner,main{padding-inline:16px}
+  .header-inner{height:auto;min-height:56px;flex-wrap:wrap;gap:4px;padding-block:8px}
+  .header-nav{flex-wrap:wrap}
   .nav-link{padding:0 8px}
   .intro{padding:24px 0 16px}
   .results-content,.loading-state,.error-state,.results-empty{padding:16px}
   .branch-row{grid-template-columns:auto minmax(0,1fr)}.branch-value{grid-column:1/-1;text-align:left;grid-auto-flow:column;justify-content:start;align-items:baseline;gap:8px}
   .analysis-facts div,.decision-policy dl div{grid-template-columns:minmax(0,1fr);gap:0}
   .result-actions{flex-direction:column;align-items:stretch}.action-buttons{flex-direction:column;align-items:stretch}.action-buttons>*{width:100%}
-  
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
