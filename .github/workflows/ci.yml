@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
       - name: Install Firebase test dependencies
         run: |
           python -m pip install -c requirements-lock.txt -r requirements-firebase.txt httpx pydantic
@@ -137,8 +137,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       # Audits the exact pins without installing them (no torch download).
       - run: python -m pip install pip-audit
-      - run: pip-audit -r requirements-lock.txt --no-deps --disable-pip --progress-spinner off
-      - run: pip-audit -r requirements-firebase.txt --no-deps --disable-pip --progress-spinner off
+      - run: pip-audit -r requirements-lock.txt -r requirements-firebase.txt --no-deps --disable-pip --progress-spinner off
 
   docker:
     name: Docker image build + liveness/readiness smoke test

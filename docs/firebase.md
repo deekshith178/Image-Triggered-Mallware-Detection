@@ -43,7 +43,7 @@ Never deploy the local service account file with the web app. Use a managed iden
 
 The `firebase-isolation` CI job uses two generated accounts, the Auth and Firestore emulators, and a temporary encrypted report store. It checks the deployed-code paths for private history, expiry and account deletion. It also checks that anonymous and authenticated clients cannot read or write Firestore directly under the repository's rules.
 
-To repeat the test locally, use a clean shell without Google credentials, Python 3.13, Node 24 and Java 21. Run from the repository root in a disposable virtual environment.
+To repeat the test locally, use a clean shell without Google credentials, Python 3.13, Node 24 and Java 25. Run from the repository root in a disposable virtual environment.
 
 ```powershell
 python -m pip install -c requirements-lock.txt -r requirements-firebase.txt httpx pydantic
