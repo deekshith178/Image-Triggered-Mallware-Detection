@@ -1,0 +1,113 @@
+.app-dialog {
+  width: min(100% - 28px, 460px);
+  max-height: calc(100% - 28px);
+  max-height: calc(100dvh - 28px);
+  padding: clamp(21px, 5vw, 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 22px 85px #0006;
+}
+
+.app-dialog::backdrop {
+  background: #040a13b8;
+  backdrop-filter: blur(4px);
+}
+
+.app-dialog .dismiss {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  top: 10px;
+  right: 10px;
+}
+
+.dialog-intro { margin-bottom: 22px; }
+.dialog-intro h2 {
+  margin: 12px 0 6px;
+  font-size: clamp(23px, 5vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+.dialog-intro p { line-height: 1.55; }
+.dialog-mark, .guide-mark {
+  display: grid;
+  width: 46px;
+  aspect-ratio: 1;
+  place-items: center;
+  color: var(--link);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--accent-soft);
+}
+.dialog-mark .icon { width: 25px; height: 25px; }
+
+.app-dialog label { margin-top: 15px; font-size: 14px; }
+.app-dialog input:not([type=checkbox]), .app-dialog select {
+  min-height: 46px;
+  color: var(--ink);
+  font-size: 16px;
+}
+.app-dialog input::placeholder { color: var(--muted); }
+.app-dialog :is(button, select, input[type=checkbox]) { cursor: pointer; }
+.app-dialog button:disabled { cursor: default; }
+.app-dialog :is(.text-button, .secondary-button) { min-height: 44px; }
+.app-dialog :is(input, select):focus-visible { outline-offset: 1px; }
+#persistLabel { margin-top: 14px; min-height: 32px; }
+#persistLabel input { flex: none; width: 17px; height: 17px; }
+#googleSignIn { margin: 0 0 14px; }
+#cloudActions { gap: 4px 12px; margin-top: 15px; border-top: 1px solid var(--border); padding-top: 9px; }
+#cloudActions .text-button { padding-inline: 0; }
+#loginError, #profileMessage:not(:empty) {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  line-height: 1.5;
+}
+#loginError:not([data-success=true]) {
+  border-color: var(--stego-line);
+  background: var(--stego-bg);
+}
+#loginError[data-success=true] { color: var(--clean); border-color: var(--clean-line); background: var(--clean-bg); }
+
+.account-summary, #mailControls {
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+#accountIdentity { margin: 0 0 3px; color: var(--ink); font-weight: 650; }
+.account-settings { margin-block: 17px; }
+#changePassword { padding-inline: 0; }
+#mailControls h3 { margin: 0 0 7px; }
+#mailControls p { margin-bottom: 9px; }
+#profileMessage:empty { margin: 0; }
+.account-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 1px solid var(--border);
+}
+.account-actions #endSession { margin: 0; width: auto; }
+
+.guide-steps { display: grid; gap: 18px; list-style: none; margin: 0; padding: 0; }
+.guide-steps li { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: start; gap: 12px; }
+.guide-mark { width: 38px; border-radius: 10px; }
+.guide-mark .icon { width: 19px; height: 19px; }
+.guide-steps h3 { margin: 0 0 3px; }
+.guide-steps p { line-height: 1.5; }
+#guide .primary-button { margin-top: 24px; }
+
+@media (forced-colors: active) {
+  .app-dialog { border-color: CanvasText; }
+  .dialog-mark, .guide-mark { border-color: ButtonText; }
+}

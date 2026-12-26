@@ -150,8 +150,23 @@
       batch:["Batch scan","Review a set of images with one scan per file."],
       compare:["Compare images","Inspect differences between an original and a second image."],
       history:["Scan history","Review results and download available reports."]};
+    function clearNavigationNote() {
+      const note=$("toolNavigationNote");
+      if (note) note.hidden=true;
+    }
     function navigate(view) {
-      if (running || busy()) return;
+      if (running || busy()) {
+        const note=$("toolNavigationNote");
+        const message="Finish or stop the active scan before switching tools.";
+        if (note) {
+          note.hidden=false;
+          note.textContent=message;
+        } else {
+          $("announcement").textContent=message;
+        }
+        return;
+      }
+      clearNavigationNote();
       active = view;
       for (const tab of tabs) {
         const current = tab.dataset.view === view;
@@ -167,7 +182,7 @@
     }
     tabs.forEach(tab => tab.onclick=()=>navigate(tab.dataset.view));
     const label = {CLEAN:"No detection",STEGO_DETECTED:"Flagged",UNCERTAIN:"Review"};
-    function addReports(row,id,expires,note) {
+    function addReports(row,id,expires,note,name) {
       if (Date.parse(expires)<=Date.now()) {
         row.append(node("small","Report expired"));
         return;
@@ -177,6 +192,8 @@
         if (!path) continue;
         const btn=node("button",ext.toUpperCase());
         btn.className="text-button";
+        btn.setAttribute?.("aria-label","Download "+ext.toUpperCase()+" report for "+name);
+        btn.dataset.action=ext;
         btn.onclick=()=>download(path,note);
         row.append(btn);
       }
@@ -190,10 +207,13 @@
       return li;
     }
     function renderHistory() {
+      const list=$("historyRows");
+      const focused=document.activeElement;
+      const focusedRow=focused?.closest?.("li");
+      let restoreFocus;
       const term=$("findScan").value.toLowerCase().trim(), filter=$("filterScan").value;
       const visible=history.filter(h=>(!filter || filter===h.verdict) &&
         [h.filename,h.source,h.format,h.id,h.time,new Date(h.time).toLocaleString()].join(" ").toLowerCase().includes(term));
-      const list=$("historyRows");
       list.replaceChildren();
       $("historyStats").replaceChildren();
       $("distribution").replaceChildren();
@@ -210,25 +230,41 @@
           $("distribution").append(bar);
         }
       }
+      $("historyStatus").dataset.mode="";
       $("historyStatus").textContent=visible.length ? "Showing "+visible.length+" of "+history.length+" results." :
-        history.length ? "No results match your filters." : "No saved scans yet.";
+        history.length ? "No results match your filters." : "No saved scans yet. Completed scans appear here.";
       for (const h of visible) {
-        const row=rowFor(list,h.filename || (h.source==="gmail"?"Gmail · ":"")+h.id,new Date(h.time).toLocaleString()+" · "+(h.format||"Image"),h.verdict);
-        addReports(row,h.id,h.expires,$("historyStatus"));
+        const name=h.filename || (h.source==="gmail"?"Gmail · ":"")+h.id;
+        const source=h.source==="gmail"?" · Gmail":"";
+        const row=rowFor(list,name,new Date(h.time).toLocaleString()+" · "+(h.format||"Image")+source,h.verdict);
+        row.dataset.scanId=h.id;
+        addReports(row,h.id,h.expires,$("historyStatus"),name);
         if (cloud) {
-          const del=node("button","Forget");
-          del.className="text-button";
+          const del=node("button","Delete");
+          del.className="text-button delete-entry";
+          del.dataset.action="delete";
+          del.setAttribute?.("aria-label","Delete scan for "+name);
           del.onclick=async()=>{
-            if (!confirm("Delete this entry and its saved report?")) return;
+            if (!confirm("Delete the scan and saved report for "+name+"?")) return;
+            del.disabled=true;
             try {
               const res=await api("/history/"+encodeURIComponent(h.id),{method:"DELETE"});
               if (!res.ok) throw new Error();
+              $("refreshHistory").focus();
               await loadHistory();
-            } catch { $("historyStatus").textContent="Could not remove the entry."; }
+            } catch {
+              $("historyStatus").dataset.mode="error";
+              $("historyStatus").textContent="Could not delete the scan. Try again.";
+              del.disabled=false;
+            }
           };
           row.append(del);
         }
+        if (focusedRow && focusedRow.dataset.scanId===h.id) {
+          restoreFocus=[...row.children].find(child=>child.dataset?.action===focused.dataset.action);
+        }
       }
+      (restoreFocus || (focusedRow?.dataset.scanId && $("refreshHistory")))?.focus?.();
     }
     function resetHistory() {
       revision++;
@@ -238,17 +274,19 @@
       $("historyStats").replaceChildren();
       $("distribution").replaceChildren();
       $("historyStatus").textContent="";
+      $("historyStatus").dataset.mode="";
     }
     async function loadHistory() {
-      resetHistory();
-      const rev=revision;
-      $("historyScope").textContent=cloud ? "Latest 100 entries within 30 days. New reports are saved on the scanner host when available. Images and filenames stay out of Firestore." :
-        "Recent scans for this account. Local reports expire automatically and are lost on server restart.";
+      const rev=++revision;
+      $("historyScope").textContent=cloud ? "See up to 100 scans from the last 30 days. Available reports are stored on the scanner server." :
+        "See recent scans for this account. Available reports expire automatically.";
       $("refreshHistory").textContent=signedIn()?"Refresh":"Sign in";
       if (!signedIn()) {
+        resetHistory();
         $("historyStatus").textContent="Sign in to see your scan history.";
         return;
       }
+      $("historyStatus").dataset.mode="";
       $("historyStatus").textContent="Loading scans…";
       try {
         const res=await api("/history",{cache:"no-store"});
@@ -258,7 +296,12 @@
         history=items;
         $("historyTools").hidden=false;
         renderHistory();
-      } catch { if (rev===revision) $("historyStatus").textContent="History unavailable. Try refreshing."; }
+      } catch {
+        if (rev===revision) {
+          $("historyStatus").dataset.mode="error";
+          $("historyStatus").textContent="History unavailable. Try refreshing.";
+        }
+      }
     }
     $("findScan").oninput=renderHistory;
     $("filterScan").onchange=renderHistory;
@@ -267,11 +310,15 @@
     function resetBatch() {
       queue=[];
       $("batchRows").replaceChildren();
-      $("batchStatus").textContent="";
+      $("batchStatus").dataset.mode="";
+      $("batchStatus").textContent="Choose images to build your queue.";
       $("startBatch").disabled=true;
       $("clearBatch").hidden=$("batchProgress").hidden=true;
     }
-    $("clearBatch").onclick=resetBatch;
+    $("clearBatch").onclick=()=>{
+      resetBatch();
+      $("pickBatch").focus();
+    };
     $("pickBatch").onclick=()=>$("batchFiles").click();
     $("batchFiles").onchange=event=>{
       const files=Array.from(event.target.files);
@@ -280,11 +327,12 @@
       resetBatch();
       const problem=files.map(View.checkFile).find(Boolean);
       if (problem || files.length>10 || files.reduce((n,f)=>n+f.size,0)>80*1024*1024) {
+        $("batchStatus").dataset.mode="error";
         $("batchStatus").textContent=problem || "Choose up to 10 images totalling 80 MB or less.";
         return;
       }
       queue=files.map(file=>({file,row:rowFor($("batchRows"),file.name,(file.size/1048576).toFixed(2)+" MB","Ready")}));
-      $("batchStatus").textContent=files.length+" files ready. Nothing has been uploaded.";
+      $("batchStatus").textContent=files.length+(files.length===1?" image ready.":" images ready.")+" Select Scan batch to upload.";
       $("startBatch").disabled=$("clearBatch").hidden=false;
     };
     async function runBatch() {
@@ -296,68 +344,92 @@
       $("batchProgress").hidden=$("stopBatch").hidden=false;
       $("batchProgress").max=queue.length;
       $("batchProgress").value=0;
-      let ok=0,failed=0,unsaved=0;
+      let ok=0,failed=0,unsaved=0,stopReason="";
       try {
         for (const {file,row} of queue) {
-          if (stopped || !signedIn()) break;
+          if (stopped || !signedIn()) {
+            if (!signedIn()) stopReason="Sign in to scan the remaining images.";
+            break;
+          }
           const badge=row.querySelector("strong");
           badge.textContent="Scanning…";
           $("batchStatus").textContent="Scanning "+(ok+failed+1)+" of "+queue.length;
           try {
             const data=await scan(file);
-            badge.textContent=label[data.verdict];
+            badge.textContent=label[data.verdict] || data.verdict;
             badge.dataset.verdict=data.verdict;
-            addReports(row,data.analysis_id,data.report?.expires_at_utc,$("batchStatus"));
+            if (data.report) addReports(row,data.analysis_id,data.report.expires_at_utc,$("batchStatus"),file.name);
             if (data.history_saved===false) unsaved++;
             ok++;
           } catch (err) {
             badge.textContent=stopped ? "Stopped" : "Failed";
+            badge.dataset.verdict=badge.textContent;
             row.querySelector("small").textContent=stopped?"The server may still finish this scan.":err.message;
             if (!stopped) failed++;
-            if (err.status===429 || !signedIn()) stopped=true;
+            if (err.status===429 || !signedIn()) {
+              stopped=true;
+              stopReason=err.status===429?(err.message || "The rate limit was reached."):"Sign in to scan the remaining images.";
+            }
           }
           $("batchProgress").value=ok+failed;
         }
       } finally {
         running=false;
+        clearNavigationNote();
         $("stopBatch").hidden=true;
         $("pickBatch").disabled=$("clearBatch").disabled=false;
+        for (const {row} of queue) {
+          const badge=row.querySelector("strong");
+          if (badge.dataset.verdict==="Ready") badge.textContent="Not scanned";
+        }
+        $("batchStatus").dataset.mode=stopReason?"error":"";
         $("batchStatus").textContent=(stopped?"Stopped. ":"")+ok+" completed · "+failed+" failed · "+(queue.length-ok-failed)+" unfinished."+
-          (unsaved?" "+unsaved+" not saved to cloud history.":"");
+          (unsaved?" "+unsaved+" not saved to cloud history.":"")+(stopReason?" "+stopReason:"");
         queue=[];
       }
     }
     $("startBatch").onclick=runBatch;
     $("stopBatch").onclick=()=>{stopped=true;stop();};
 
-    let images={}, generation=0;
+    const images={};
+    let generation=0;
+    function resetPreview(side) {
+      const img=$(side+"Image");
+      if (images[side]) URL.revokeObjectURL(images[side]);
+      delete images[side];
+      img.removeAttribute?.("src");
+      img.hidden=true;
+      $(side+"Name").textContent="No file selected";
+      $(side==="left"?"chooseLeft":"chooseRight").textContent=side==="left"?"Choose original":"Choose comparison";
+      $("clearPair").disabled=!Object.keys(images).length;
+    }
     function clearPair() {
       generation++;
-      for (const side of ["left","right"]) {
-        const img=$(side+"Image");
-        if (images[side]) URL.revokeObjectURL(images[side]);
-        img.removeAttribute("src");
-        img.hidden=true;
-        $(side+"Name").textContent=side==="left"?"Original image":"Comparison image";
-      }
-      images={};
+      for (const side of ["left","right"]) resetPreview(side);
       $("diffPanel").hidden=true;
       $("diff").width=0;
-      $("compareStatus").textContent="";
+      $("compareStatus").dataset.mode="";
+      $("compareStatus").textContent="Select an original and a comparison image to create a difference map.";
     }
-    $("clearPair").onclick=clearPair;
+    $("clearPair").onclick=()=>{
+      clearPair();
+      $("chooseLeft").focus();
+    };
     for (const side of ["left","right"]) {
       $(side==="left"?"chooseLeft":"chooseRight").onclick=()=>$(side+"File").click();
       $(side+"File").onchange=async event=>{
         const file=event.target.files[0];
         event.target.value="";
         if (!file) return;
+        resetPreview(side);
+        $("diffPanel").hidden=true;
+        $("diff").width=0;
         const problem=View.checkFile(file);
+        $("compareStatus").dataset.mode=problem?"error":"";
         if (problem) { $("compareStatus").textContent=problem; return; }
         const url=URL.createObjectURL(file), img=$(side+"Image"), version=generation;
-        if (images[side]) URL.revokeObjectURL(images[side]);
         images[side]=url;
-        $("diffPanel").hidden=img.hidden=true;
+        $("clearPair").disabled=false;
         $(side+"Name").textContent=file.name;
         $("compareStatus").textContent="Reading image…";
         img.src=url;
@@ -365,14 +437,17 @@
           await img.decode();
           if (version!==generation || images[side]!==url) return;
           img.hidden=false;
+          $(side==="left"?"chooseLeft":"chooseRight").textContent=side==="left"?"Replace original":"Replace comparison";
           const a=$("leftImage"),b=$("rightImage");
           if (a.hidden || b.hidden) { $("compareStatus").textContent="Choose the other image to compare."; return; }
           const w=a.naturalWidth,h=a.naturalHeight;
           if (w!==b.naturalWidth || h!==b.naturalHeight) {
-            $("compareStatus").textContent="Pixel comparison requires identical dimensions. Images have not been resized.";
+            $("compareStatus").dataset.mode="error";
+            $("compareStatus").textContent="Pixel comparison requires identical dimensions. Replace one image with a matching size.";
             return;
           }
           if (w*h>8000000 || Math.max(w,h)>8192) {
+            $("compareStatus").dataset.mode="error";
             $("compareStatus").textContent="Preview only. Difference maps support up to 8 megapixels and 8192 pixels per side.";
             return;
           }
@@ -399,12 +474,16 @@
           $("diffPanel").hidden=false;
           $("compareStatus").textContent=count.toLocaleString()+" of "+(w*h).toLocaleString()+" decoded pixels differ ("+(count*100/(w*h)).toFixed(2)+"%).";
         } catch {
-          if (images[side]===url) $("compareStatus").textContent="The image could not be compared. Try a different file.";
+          if (images[side]===url) {
+            if (img.hidden) resetPreview(side);
+            $("compareStatus").dataset.mode="error";
+            $("compareStatus").textContent="The image could not be compared. Try a different file.";
+          }
         }
       };
     }
     $("regionsOnly").onchange=()=>$("regionsTiles").classList.toggle("highest-only",$("regionsOnly").checked);
-    return {navigate, active:()=>active, resetHistory, loadHistory, runBatch, running:()=>running};
+    return {navigate, active:()=>active, clearNavigationNote, resetHistory, loadHistory, runBatch, running:()=>running};
   }
   window.ScannerTools={mount};
 })();

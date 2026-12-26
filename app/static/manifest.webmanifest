@@ -1,12 +1,12 @@
 {
   "name": "AI-Powered Image-Triggered Malware Detection",
-  "short_name": "Image Analysis",
+  "short_name": "StegoShield",
   "description": "Multi-technique steganography forensics workspace detecting hidden script and reconnaissance payloads.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0a1410",
-  "theme_color": "#172e27",
+  "background_color": "#090d13",
+  "theme_color": "#090d13",
   "orientation": "any",
   "categories": ["security", "utilities", "productivity"],
   "icons": [
@@ -60,9 +60,9 @@
   },
   "shortcuts": [
     {
-      "name": "New Analysis",
-      "short_name": "Analyze",
-      "description": "Open forensics analysis workspace",
+      "name": "New scan",
+      "short_name": "Scan",
+      "description": "Open the image scanner",
       "url": "/#workspace",
       "icons": [
         {

@@ -1,0 +1,468 @@
+.tool-pane.workflow {
+  --workflow-radius: 10px;
+  --workflow-blue: var(--info, var(--link));
+  display: grid;
+  gap: 20px;
+  min-height: 0;
+  padding: clamp(16px, 3vw, 26px);
+}
+
+.workflow-nav-note {
+  margin: 0 0 14px;
+  padding: 9px 13px;
+  border: 1px solid var(--warn-line);
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 13px;
+}
+
+.workflow-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.workflow-heading > div:not(#portrait) {
+  flex: 1;
+  min-width: 0;
+}
+
+.workflow .workflow-heading h2 {
+  font-size: 18px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.workflow .workflow-heading p,
+.workflow .workflow-hint,
+.workflow .workflow-results p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.workflow-icon,
+.workflow #portrait {
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--workflow-radius);
+  background: var(--accent-soft);
+  color: var(--link);
+}
+
+.workflow #portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.workflow button {
+  min-height: 40px;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.workflow .text-button {
+  display: inline-flex;
+  align-items: center;
+}
+
+.workflow button .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.workflow h3 {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.workflow .summary-grid {
+  gap: 10px;
+}
+
+.workflow .summary-grid > div {
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--workflow-radius);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.workflow .summary-grid small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.workflow .summary-grid small::before,
+.workflow .scan-list strong::before,
+.workflow #gmailStatus::before {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: var(--item-tone, var(--workflow-blue));
+  content: "";
+}
+
+.workflow [data-verdict="CLEAN"],
+.workflow [data-mode="enabled"] {
+  --item-tone: var(--clean);
+  --item-bg: var(--clean-bg);
+  --item-border: var(--clean-line);
+}
+
+.workflow [data-verdict="STEGO_DETECTED"],
+.workflow [data-verdict="Failed"],
+.workflow [data-mode="error"] {
+  --item-tone: var(--stego);
+  --item-bg: var(--stego-bg);
+  --item-border: var(--stego-line);
+}
+
+.workflow [data-verdict="UNCERTAIN"],
+.workflow [data-mode="paused"] {
+  --item-tone: var(--warn);
+  --item-bg: var(--warn-bg);
+  --item-border: var(--warn-line);
+}
+
+.workflow .summary-grid strong {
+  margin-top: 7px;
+  color: var(--ink);
+  font-size: clamp(23px, 3vw, 30px);
+  font-variant-numeric: tabular-nums;
+}
+
+.workflow .activity-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 12px;
+  margin: 0;
+}
+
+.workflow .activity-grid section,
+.workflow .workflow-stage,
+.workflow .pair-grid > div,
+.workflow #diffPanel {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--workflow-radius);
+  background: var(--surface-2);
+}
+
+.workflow .activity-grid section > .tool-row {
+  min-height: 24px;
+}
+
+.workflow .activity-grid button {
+  min-height: 28px;
+  margin-block: -4px;
+}
+
+.workflow #weekChart {
+  height: 142px;
+  margin: 10px 0 6px;
+  gap: 6px;
+}
+
+.workflow #weekChart > div {
+  justify-content: stretch;
+  min-width: 0;
+  gap: 4px;
+}
+
+.workflow #weekChart strong {
+  font: 12px var(--mono);
+}
+
+.workflow #weekChart .chart-track {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  width: 68%;
+  max-width: 36px;
+  min-height: 24px;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.workflow #weekChart i {
+  width: 100%;
+  height: var(--bar-height, 0%);
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+
+.workflow #weekChart i[data-empty="true"] {
+  height: 2px;
+  background: var(--border-strong);
+}
+
+.workflow #latest {
+  margin-top: 9px;
+}
+
+.workflow .scan-list > li,
+.workflow #latest > li {
+  display: flex;
+  min-height: 55px;
+  padding: 10px 0;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.workflow .scan-list li > div {
+  flex: 1 1 155px;
+}
+
+.workflow .scan-list li bdi {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.workflow .scan-list small {
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.workflow .scan-list strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--item-border, var(--border));
+  border-radius: 6px;
+  background: var(--item-bg, var(--surface));
+  color: var(--item-tone, var(--muted));
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.workflow .scan-list strong::before {
+  background: currentColor;
+}
+
+.workflow .scan-list .text-button {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.workflow .scan-list .text-button:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.workflow .scan-list .delete-entry,
+.workflow #gmailDisconnect {
+  color: var(--stego);
+}
+
+.workflow .workflow-state,
+.workflow .workflow-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.workflow .workflow-state[data-mode="error"] {
+  color: var(--stego);
+}
+
+.workflow .workflow-results > .scan-list:not(:empty) {
+  margin-top: 12px;
+}
+
+.workflow #gmailStatus {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.workflow #gmailStatus::before {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+.workflow #gmailProgress {
+  margin: 6px 0 0 15px;
+  font-size: 13px;
+}
+
+.workflow .mail-actions {
+  margin: 14px 0 10px;
+}
+
+.workflow .mail-actions:not(:has(button:not([hidden]))) {
+  display: none;
+}
+
+.workflow .batch-stage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.workflow #batchProgress {
+  height: 7px;
+  margin: 0;
+}
+
+.workflow .scan-list:empty {
+  display: none;
+}
+
+.workflow .pair-grid {
+  gap: 12px;
+  margin: 0;
+}
+
+.workflow .pair-grid > div,
+.workflow #diffPanel {
+  text-align: left;
+}
+
+.workflow .pair-grid figure {
+  margin: 10px 0;
+}
+
+.workflow .compare-preview {
+  display: grid;
+  min-height: 120px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.workflow .compare-preview .icon {
+  width: 27px;
+  height: 27px;
+}
+
+.workflow .compare-preview img:not([hidden]) + .icon {
+  display: none;
+}
+
+.workflow .compare-preview img,
+.workflow #diffPanel canvas {
+  margin: 0 auto;
+}
+
+.workflow #diffPanel canvas {
+  width: auto;
+  max-width: 100%;
+  margin: 12px auto;
+}
+
+.workflow .diff-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+}
+
+.workflow .diff-changed { background: #b6f85e; }
+.workflow .diff-unchanged { margin-left: 12px; background: #11171e; }
+
+.workflow #distribution {
+  height: 4px;
+  margin: 10px 0 16px;
+  background: var(--surface-2);
+}
+
+.workflow .workflow-filters {
+  align-items: end;
+}
+
+.workflow .workflow-filters label {
+  display: grid;
+  gap: 5px;
+  flex: 0 1 165px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.workflow .workflow-filters label:first-child {
+  flex: 1 1 230px;
+}
+
+.workflow .workflow-filters :is(input,select) {
+  width: 100%;
+  border-color: var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+@media (max-width: 880px) {
+  .workflow .activity-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workflow .scan-list li > div {
+    flex-basis: 170px;
+  }
+}
+
+@media (max-width: 560px) {
+  .workflow-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 10px;
+  }
+
+  .workflow-heading .workflow-icon {
+    display: none;
+  }
+
+  #overview .workflow-heading {
+    grid-template-columns: 42px minmax(0, 1fr);
+  }
+
+  #overview #newScan {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+
+  .workflow .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workflow .workflow-filters label {
+    flex: 1 1 100%;
+  }
+
+  .workflow .pair-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workflow .compare-preview {
+    min-height: 92px;
+  }
+}

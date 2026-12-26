@@ -56,6 +56,30 @@ def test_redirects_degraded_service_and_public_uploads_block_release():
         assert not any(release.check_service(client).values())
 
 
+@pytest.mark.parametrize("failure", ["none", "missing", "stale", "html", "wrong_version"])
+def test_dashboard_release_checks_served_assets(failure):
+    static = release.ROOT / "app" / "static"
+    page = (static / "index.html").read_text(encoding="utf-8")
+    if failure == "wrong_version":
+        page = page.replace("?v=", "?v=0")
+
+    def handler(request):
+        name = request.url.path.rsplit("/", 1)[-1]
+        mime = "text/css" if name.endswith(".css") else "text/javascript"
+        data = (static / name).read_bytes()
+        if name == "personal.js":
+            if failure == "missing":
+                return httpx.Response(404)
+            if failure == "stale":
+                data = b"// previous build"
+            if failure == "html":
+                mime = "text/html"
+        return httpx.Response(200, content=data, headers={"content-type": mime})
+
+    with httpx.Client(base_url="http://localhost", transport=httpx.MockTransport(handler)) as client:
+        assert release.check_dashboard_assets(client, httpx.Response(200, text=page)) == (failure == "none")
+
+
 def test_check_pins_includes_missing_packages(monkeypatch, tmp_path):
     def installed(package):
         if package == "torch":

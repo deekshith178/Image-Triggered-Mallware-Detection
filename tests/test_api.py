@@ -1,5 +1,6 @@
 import os
 import io
+import re
 import pytest
 import numpy as np
 from PIL import Image
@@ -227,8 +228,13 @@ def test_pwa_service_worker_endpoint():
     assert response.status_code == 200
     assert "application/javascript" in response.headers["content-type"]
     assert response.headers.get("service-worker-allowed") == "/"
-    assert "stegoshield-shell-v35" in response.text
-    assert "/static/analysis-view.js" in response.text
+    shell = re.search(r"const CACHE_NAME = 'stegoshield-shell-v(\d+)';", response.text)
+    assert shell
+    asset = f"/static/analysis-view.js?v={shell.group(1)}"
+    assert f"'{asset}'" in response.text
+    page = client.get("/")
+    assert page.status_code == 200
+    assert f'src="{asset}"' in page.text
     assert "/report" in response.text
     assert "/share-target" in response.text
     assert "url.pathname.startsWith('/static/')" in response.text

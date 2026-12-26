@@ -3,26 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#14352a">
+  <meta name="theme-color" content="#090d13">
   <meta name="description" content="Detect hidden data in images and inspect recovered payloads with statistical and deep-learning analysis.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Image Analysis">
+  <meta name="apple-mobile-web-app-title" content="StegoShield">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
-  <title>AI-Powered Image-Triggered Malware Detection</title>
+  <title>StegoShield | AI-Powered Image-Triggered Malware Detection</title>
   <script>try{var t=localStorage.getItem("stegoshield-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
-  <link rel="stylesheet" href="/static/dashboard.css?v=35">
-  <script src="/static/analysis-view.js?v=35" defer></script>
-  <script src="/static/workspace.js?v=35" defer></script>
-  <script src="/static/personal.js?v=37" defer></script>
-  <script src="/static/dashboard.js?v=35" defer></script>
+  <link rel="stylesheet" href="/static/dashboard.css?v=39">
+  <link rel="stylesheet" href="/static/studio.css?v=39">
+  <link rel="stylesheet" href="/static/workflows.css?v=39">
+  <link rel="stylesheet" href="/static/dialogs.css?v=39">
+  <script src="/static/analysis-view.js?v=39" defer></script>
+  <script src="/static/workspace.js?v=39" defer></script>
+  <script src="/static/personal.js?v=39" defer></script>
+  <script src="/static/dashboard.js?v=39" defer></script>
 </head>
 <body>
-<a class="skip-link" href="#workspace">Skip to analysis</a>
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
   <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6z"/><path d="m8 12 3 3 5-6"/></symbol>
   <symbol id="scan" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M3 12h18"/></symbol>
@@ -40,121 +43,188 @@
   <symbol id="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></symbol>
   <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></symbol>
   <symbol id="question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14m0 3v.01"/></symbol>
+  <symbol id="dashboard" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 10h17M10 10v10"/></symbol>
+  <symbol id="compare-images" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 3v18M6 15l2-2 2 2m4 0 2-2 2 2"/></symbol>
+  <symbol id="history-clock" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1.6 7.2M4 5v5h5m3-3v5l3 2"/></symbol>
+  <symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/></symbol>
 </defs></svg>
-<header class="app-header">
+<aside class="app-header" aria-label="StegoShield workspace navigation">
   <div class="header-inner">
-    <a class="brand" href="/" aria-label="StegoShield home"><span class="brand-mark"><svg viewBox="0 0 32 36" aria-hidden="true"><path fill="currentColor" d="M16 1 30 6v10c0 8-5 14-14 19C7 30 2 24 2 16V6zm0 5L7 9v7c0 6 3 10 9 14 6-4 9-8 9-14V9z" fill-rule="evenodd"/><path fill="currentColor" d="M11 12h5v5h-5zm5 5h5v5h-5z"/></svg></span><span>StegoShield</span></a>
-    <nav class="header-nav" aria-label="Main">
-      <button class="nav-link guide-link" type="button" id="guideBtn"><svg class="icon"><use href="#book"/></svg>How it works</button>
-      <button id="installAppBtn" class="nav-link install-btn" type="button" style="display:none">Install app</button>
-      <button id="topbarInstallBtn" class="nav-link install-btn" type="button" style="display:none">Install app</button>
-      <button id="themeToggle" class="icon-button theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false"><svg class="icon"><use href="#moon"/></svg></button>
-      <button type="button" id="accountBtn" class="account-btn"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg><span id="accountLabel">Sign in</span></button>
+    <a class="brand" href="/" aria-label="StegoShield home"><span class="brand-mark"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="m16 3 11 4.5v7.2c0 6-5.2 10.8-11 14.3C10.2 25.5 5 20.7 5 14.7V7.5L16 3Z" fill="currentColor" fill-opacity=".13" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12.8 10.5h-2.3v2.3m8.7-2.3h2.3v2.3m0 5.1v2.3h-2.3m-8.7-2.3v2.3h2.3M9 15.4h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="15.4" r="2.1" fill="currentColor"/></svg></span><span>StegoShield</span></a>
+    <nav class="work-tabs" aria-label="Scanner tools">
+      <span class="sidebar-label" aria-hidden="true">Workspace</span>
+      <button type="button" data-view="overview" id="overviewTab" aria-pressed="false" hidden><svg class="icon" aria-hidden="true"><use href="#dashboard"/></svg><span class="nav-label">Overview</span></button>
+      <button type="button" data-view="workspace" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#scan"/></svg><span class="nav-label">Scanner</span></button>
+      <button type="button" data-view="batch" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#layers"/></svg><span class="nav-label">Batch scan</span></button>
+      <button type="button" data-view="compare" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#compare-images"/></svg><span class="nav-label">Compare</span></button>
+      <button type="button" data-view="history" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#history-clock"/></svg><span class="nav-label">History</span></button>
+      <button type="button" data-view="inbox" id="inboxTab" aria-pressed="false" hidden><svg class="icon" aria-hidden="true"><use href="#mail"/></svg><span class="nav-label">Gmail</span></button>
     </nav>
+    <div class="header-nav" role="group" aria-label="Preferences and account">
+      <button class="nav-link guide-link" type="button" id="guideBtn" aria-label="Scanner guide"><svg class="icon" aria-hidden="true"><use href="#book"/></svg><span>Scanner guide</span></button>
+      <button id="installAppBtn" class="nav-link install-btn" type="button" aria-label="Install app" style="display:none"><svg class="icon" aria-hidden="true"><use href="#download"/></svg><span>Install app</span></button>
+      <button id="themeToggle" class="icon-button theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#moon"/></svg><span>Appearance</span></button>
+      <button type="button" id="accountBtn" class="account-btn"><span class="account-icon"><svg class="icon" aria-hidden="true"><use href="#user"/></svg></span><span id="accountLabel">Sign in</span></button>
+    </div>
   </div>
-</header>
-<main>
+</aside>
+<main id="main-content" tabindex="-1">
       <noscript><p class="notice service-notice">Enable JavaScript to upload an image and view analysis results in this workspace.</p></noscript>
       <section class="intro" aria-labelledby="pageTitle">
         <canvas id="terrain" aria-hidden="true"></canvas>
         <div class="hero-copy">
-          <div class="eyebrow"><i id="engineDot"></i><span id="engineText">Checking engine</span></div>
+          <div class="eyebrow"><i id="engineDot" aria-hidden="true"></i><span id="engineText" role="status">Checking engine</span></div>
           <h1 id="pageTitle">Image scanner</h1>
           <p>Check an image for hidden data and suspicious scripts.</p>
         </div>
       </section>
+      <p class="workflow-nav-note" id="toolNavigationNote" role="status" hidden></p>
       <div id="serviceNotice" class="notice service-notice" hidden><span role="status" id="serviceMessage"></span> <button class="secondary-button" id="reconnect" type="button" hidden>Retry connection</button></div>
-      <nav class="work-tabs" aria-label="Scanner tools">
-        <button data-view="overview" id="overviewTab" hidden>Overview</button>
-        <button data-view="workspace" aria-pressed="true">Scanner</button>
-        <button data-view="batch" aria-pressed="false">Batch scan</button>
-        <button data-view="compare" aria-pressed="false">Compare</button>
-        <button data-view="history" aria-pressed="false">History</button>
-        <button data-view="inbox" id="inboxTab" hidden>Gmail</button>
-      </nav>
-      <section class="tool-pane panel" id="overview" hidden>
-        <div class="tool-row"><div id="portrait" aria-hidden="true"></div><h2 id="greeting">Your activity</h2>
-          <button class="primary-button fit" id="newScan">New scan</button></div>
-        <p id="overviewNote" role="status">Loading your scans…</p>
+      <section class="tool-pane panel workflow" id="overview" aria-labelledby="greeting" hidden>
+        <div class="workflow-heading">
+          <div id="portrait" aria-hidden="true"></div>
+          <div><h2 id="greeting">Your activity</h2><p id="overviewNote" role="status">Loading your scans.</p></div>
+          <button class="primary-button fit" id="newScan"><svg class="icon" aria-hidden="true"><use href="#scan"/></svg>New scan</button>
+        </div>
         <div class="summary-grid" id="totals"></div>
         <div class="activity-grid">
-          <section><h3>Last 7 days</h3><div id="weekChart"></div><small>Scans by day · local time</small></section>
-          <section><div class="tool-row"><h3>Recent scans</h3><button class="text-button" id="allScans">View history</button></div>
-            <ol id="latest"></ol></section>
+          <section><h3>Last 7 days</h3><div id="weekChart" role="group" aria-label="Saved scans by day"></div><small>Local time</small></section>
+          <section><div class="tool-row"><h3>Recent scans</h3><button class="text-button" id="allScans">View history <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button></div>
+            <ol class="scan-list" id="latest"></ol></section>
         </div>
       </section>
-      <section class="tool-pane panel" id="inbox" hidden>
-        <div class="tool-row"><h2>Gmail automation</h2><button id="gmailRefresh" class="text-button">Refresh</button></div>
-        <p>Connect your signed-in email to scan new inbox attachments every two minutes while this server runs. Signing out leaves monitoring on. Pause or disconnect here to stop it.</p>
-        <p>Google grants read-only mailbox access. StegoShield checks named PNG, JPEG and BMP attachments, without sending mail or marking messages read. Results appear here and in History.</p>
-        <div id="gmailStatus" role="status"></div>
-        <p id="gmailProgress" hidden></p>
-        <div class="tool-row mail-actions">
-          <button id="gmailCheck" class="primary-button fit" hidden>Check now</button>
-          <button id="gmailConnect" class="primary-button fit" hidden>Connect Gmail</button>
-          <button id="gmailPause" class="secondary-button" hidden>Pause</button>
-          <button id="gmailDisconnect" class="text-button" hidden>Disconnect</button>
+      <section class="tool-pane panel workflow" id="inbox" aria-labelledby="mailTitle" hidden>
+        <div class="workflow-heading">
+          <span class="workflow-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+          <div><h2 id="mailTitle">Inbox monitoring</h2><p>Scan new PNG, JPEG and BMP attachments with read-only Gmail access.</p></div>
+          <button id="gmailRefresh" class="secondary-button"><svg class="icon" aria-hidden="true"><use href="#refresh"/></svg>Refresh</button>
         </div>
-        <h3>Attachment activity</h3><p id="gmailNote"></p><ul class="scan-list" id="gmailRows"></ul>
+        <div class="workflow-stage">
+          <div id="gmailStatus" role="status">Checking connection.</div>
+          <p id="gmailProgress" hidden></p>
+          <div class="tool-row mail-actions">
+            <button id="gmailCheck" class="primary-button fit" hidden>Check now</button>
+            <button id="gmailConnect" class="primary-button fit" hidden>Connect Gmail</button>
+            <button id="gmailPause" class="secondary-button" hidden>Pause</button>
+            <button id="gmailDisconnect" class="text-button" hidden>Disconnect</button>
+          </div>
+          <p class="workflow-hint">Automatic checks run every two minutes while the server is online. Monitoring continues after sign-out until you pause or disconnect.</p>
+        </div>
+        <div class="workflow-results">
+          <h3>Attachment activity</h3><p id="gmailNote" role="status">Loading recent attachment scans.</p>
+          <ul class="scan-list" id="gmailRows"></ul>
+        </div>
       </section>
-      <section class="tool-pane panel" id="batch" hidden>
-        <h2>Batch scan</h2>
-        <p>Choose up to 10 images, 20 MB each and 80 MB total. Files are scanned one at a time.</p>
-        <input type="file" multiple hidden id="batchFiles" accept=".png,.jpg,.jpeg,.bmp">
-        <div class="tool-row"><button class="secondary-button" id="pickBatch">Choose images</button>
-          <button class="primary-button fit" disabled id="startBatch">Scan batch</button>
-          <button class="text-button" id="stopBatch" hidden>Stop batch</button>
-          <button class="text-button" id="clearBatch" hidden>Clear</button></div>
+      <section class="tool-pane panel workflow" id="batch" aria-labelledby="batchTitle" hidden>
+        <div class="workflow-heading">
+          <span class="workflow-icon" aria-hidden="true"><svg class="icon"><use href="#layers"/></svg></span>
+          <div><h2 id="batchTitle">Image queue</h2><p>Review the selected files before scanning them one at a time.</p></div>
+        </div>
+        <div class="workflow-stage batch-stage">
+          <input type="file" multiple hidden id="batchFiles" accept=".png,.jpg,.jpeg,.bmp">
+          <div><strong>PNG, JPEG and BMP</strong><p class="workflow-hint" id="batchLimits">Up to 10 images, 20 MB each and 80 MB total.</p></div>
+          <button class="secondary-button" id="pickBatch" aria-describedby="batchLimits"><svg class="icon" aria-hidden="true"><use href="#upload"/></svg>Choose images</button>
+        </div>
+        <div class="tool-row workflow-actions">
+          <button class="primary-button fit" disabled id="startBatch"><svg class="icon" aria-hidden="true"><use href="#scan"/></svg>Scan batch</button>
+          <button class="secondary-button" id="stopBatch" hidden>Stop batch</button>
+          <button class="text-button" id="clearBatch" hidden>Clear queue</button>
+        </div>
         <progress id="batchProgress" hidden aria-label="Files processed"></progress>
-        <p role="status" id="batchStatus"></p><ul class="scan-list" id="batchRows"></ul>
+        <p class="workflow-state" role="status" id="batchStatus">Choose images to build your queue.</p>
+        <ul class="scan-list" id="batchRows" aria-label="Image queue"></ul>
       </section>
-      <section class="tool-pane panel" id="compare" hidden>
-        <h2>Image comparison</h2><p>Compare decoded pixels locally. Neither image is uploaded. Pixel changes alone cannot identify hidden data.</p>
-        <div class="pair-grid">
-          <div><input id="leftFile" hidden type="file" accept=".png,.jpg,.jpeg,.bmp"><button class="secondary-button" id="chooseLeft">Choose original</button><figure><img hidden id="leftImage" alt="Original"><figcaption id="leftName">Original image</figcaption></figure></div>
-          <div><input id="rightFile" hidden type="file" accept=".png,.jpg,.jpeg,.bmp"><button class="secondary-button" id="chooseRight">Choose comparison</button><figure><img hidden id="rightImage" alt="Comparison"><figcaption id="rightName">Comparison image</figcaption></figure></div>
+      <section class="tool-pane panel workflow" id="compare" aria-labelledby="pairTitle" hidden>
+        <div class="workflow-heading">
+          <span class="workflow-icon" aria-hidden="true"><svg class="icon"><use href="#image"/></svg></span>
+          <div><h2 id="pairTitle">Image pair</h2><p id="compareLimits">Choose two images with identical dimensions, up to 8 megapixels and 8,192 pixels per side. Comparison runs in this browser.</p></div>
+          <button class="text-button" id="clearPair" disabled>Clear images</button>
         </div>
-        <div class="tool-row"><button class="text-button" id="clearPair">Clear images</button></div>
-        <p id="compareStatus" role="status"></p>
-        <figure id="diffPanel" hidden><canvas id="diff" aria-label="Pixel difference map"></canvas><figcaption>Changed pixels appear in lime. Unchanged pixels appear dark.</figcaption></figure>
+        <div class="pair-grid">
+          <div>
+            <h3>Original</h3><input id="leftFile" hidden type="file" accept=".png,.jpg,.jpeg,.bmp">
+            <figure><div class="compare-preview"><img hidden id="leftImage" alt="Original"><svg class="icon" aria-hidden="true"><use href="#image"/></svg></div><figcaption id="leftName">No file selected</figcaption></figure>
+            <button class="secondary-button" id="chooseLeft" aria-describedby="compareLimits">Choose original</button>
+          </div>
+          <div>
+            <h3>Comparison</h3><input id="rightFile" hidden type="file" accept=".png,.jpg,.jpeg,.bmp">
+            <figure><div class="compare-preview"><img hidden id="rightImage" alt="Comparison"><svg class="icon" aria-hidden="true"><use href="#image"/></svg></div><figcaption id="rightName">No file selected</figcaption></figure>
+            <button class="secondary-button" id="chooseRight" aria-describedby="compareLimits">Choose comparison</button>
+          </div>
+        </div>
+        <p class="workflow-state" id="compareStatus" role="status">Select an original and a comparison image to create a difference map.</p>
+        <figure id="diffPanel" hidden>
+          <h3>Pixel difference map</h3><canvas id="diff" role="img" aria-label="Pixel difference map"></canvas>
+          <figcaption><span class="diff-key diff-changed"></span>Changed pixels <span class="diff-key diff-unchanged"></span>Unchanged pixels</figcaption>
+          <p class="workflow-hint">Pixel differences alone cannot identify hidden data.</p>
+        </figure>
       </section>
-      <section class="tool-pane panel" id="history" hidden>
-        <div class="tool-row"><h2>Scan history</h2><button id="refreshHistory" class="text-button">Refresh</button></div>
-        <p id="historyScope"></p>
+      <section class="tool-pane panel workflow" id="history" aria-labelledby="savedScansTitle" hidden>
+        <div class="workflow-heading">
+          <span class="workflow-icon" aria-hidden="true"><svg class="icon"><use href="#report"/></svg></span>
+          <div><h2 id="savedScansTitle">Saved scans</h2><p id="historyScope"></p></div>
+          <button id="refreshHistory" class="secondary-button">Refresh</button>
+        </div>
         <div id="historyTools" hidden>
           <div class="summary-grid" id="historyStats"></div>
           <div id="distribution" aria-hidden="true"></div>
-          <div class="tool-row"><input id="findScan" type="search" aria-label="Search scan history" placeholder="Search filename, date or scan ID">
-          <select id="filterScan" aria-label="Filter verdict"><option value="">All results</option><option value="CLEAN">No detection</option><option value="STEGO_DETECTED">Flagged</option><option value="UNCERTAIN">Review</option></select></div>
+          <div class="tool-row workflow-filters">
+            <label for="findScan">Search scans<input id="findScan" type="search" placeholder="Filename, date or scan ID"></label>
+            <label for="filterScan">Verdict<select id="filterScan"><option value="">All results</option><option value="CLEAN">No detection</option><option value="STEGO_DETECTED">Flagged</option><option value="UNCERTAIN">Review</option></select></label>
+          </div>
         </div>
-        <p id="historyStatus" role="status"></p><ul class="scan-list" id="historyRows"></ul>
+        <p class="workflow-state" id="historyStatus" role="status"></p>
+        <ul class="scan-list" id="historyRows" aria-label="Saved scan results"></ul>
       </section>
       <section id="workspace" class="workspace" aria-labelledby="workspaceTitle">
         <h2 id="workspaceTitle" class="sr-only">Analysis workspace</h2><span class="sr-only" id="sessionState" role="status">Ready when you are</span>
         <div class="analysis-grid">
           <section class="panel input-panel" aria-labelledby="inputTitle">
-            <div class="card-top"><h3 id="inputTitle"><svg class="icon"><use href="#image"/></svg>Source image</h3><span class="tiny-meta">20 MB max</span></div>
+            <div class="card-top"><h3 id="inputTitle"><span class="card-icon"><svg class="icon" aria-hidden="true"><use href="#image"/></svg></span>Source image</h3><span class="tiny-meta">20 MB max</span></div>
             <div class="input-body">
               <input type="file" id="fileInput" aria-label="Choose an image to analyze" accept=".png,.jpg,.jpeg,.bmp,image/png,image/jpeg,image/bmp" hidden>
-              <button type="button" class="dropzone" id="dropzone" aria-describedby="uploadHint">
-                <svg class="photo-stack" viewBox="0 0 100 80" aria-hidden="true"><g transform="rotate(-13 45 40)"><rect x="17" y="12" rx="8" width="58" height="48" fill="var(--stack)" stroke="var(--muted)"/></g><g transform="rotate(8 54 41)"><rect x="26" y="17" rx="8" width="58" height="48" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.7"/><path d="m30 53 14-16 11 10 7-7 18 15v5H30Z" fill="var(--accent)" opacity=".65"/><circle cx="65" cy="30" r="4" fill="var(--accent)"/></g><circle cx="79" cy="57" r="13" fill="var(--accent)"/><path d="M79 51v12m-6-6h12" stroke="var(--brand-ink)" stroke-width="2.4" stroke-linecap="round"/></svg>
+              <button type="button" class="dropzone" id="dropzone" aria-label="Choose image, drop or paste an image" aria-describedby="uploadHint">
+                <svg class="photo-stack" viewBox="0 0 150 116" fill="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="glass-back" x1="22" y1="15" x2="108" y2="89" gradientUnits="userSpaceOnUse"><stop stop-color="var(--photo-glass)"/><stop offset="1" stop-color="var(--photo-deep)"/></linearGradient>
+                    <linearGradient id="glass-front" x1="42" y1="20" x2="113" y2="100" gradientUnits="userSpaceOnUse"><stop stop-color="var(--photo-shine)"/><stop offset="1" stop-color="var(--photo-deep)"/></linearGradient>
+                    <linearGradient id="glass-ridge" x1="45" y1="53" x2="97" y2="87" gradientUnits="userSpaceOnUse"><stop stop-color="var(--accent)" stop-opacity=".30"/><stop offset="1" stop-color="var(--photo-blue)" stop-opacity=".18"/></linearGradient>
+                  </defs>
+                  <path d="M11 58h10m-5-5v10m111-28h10m-5-5v10M46 101h8m-4-4v8" stroke="var(--accent)" stroke-width="1" opacity=".38" stroke-linecap="round"/>
+                  <circle cx="118" cy="12" r="1.5" fill="var(--accent)" opacity=".66"/><circle cx="33" cy="18" r="1" fill="var(--accent)" opacity=".36"/>
+                  <g transform="rotate(-16 60 54)"><rect x="22" y="18" width="78" height="61" rx="10" fill="url(#glass-back)" stroke="var(--photo-line)"/><rect x="27" y="23" width="68" height="51" rx="6" stroke="var(--accent)" stroke-opacity=".15"/></g>
+                  <g transform="rotate(9 80 58)">
+                    <rect x="45" y="28" width="82" height="65" rx="11" fill="var(--photo-deep)" fill-opacity=".8" stroke="var(--photo-line)"/>
+                    <rect x="42" y="24" width="82" height="65" rx="11" fill="url(#glass-front)" stroke="var(--photo-line)"/>
+                    <rect x="48" y="30" width="70" height="53" rx="7" stroke="var(--accent)" stroke-opacity=".24"/>
+                    <circle cx="100" cy="46" r="6" fill="var(--accent)" fill-opacity=".62"/>
+                    <path d="m49 71 18-19 14 14 8-7 28 20v3H55a6 6 0 0 1-6-6Z" fill="url(#glass-ridge)"/>
+                    <path d="m49 71 18-19 14 14 8-7 22 16" stroke="var(--accent)" stroke-opacity=".8" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                  </g>
+                  <circle cx="111" cy="83" r="22" fill="var(--photo-deep)" stroke="var(--photo-line)"/>
+                  <circle cx="111" cy="83" r="17" fill="var(--accent)"/>
+                  <path d="M111 89V76m-5 5 5-5 5 5m-12 8v3h14v-3" stroke="var(--brand-ink)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
                 <strong>Drop or paste an image</strong>
-                <span class="file-types" id="uploadHint">PNG, JPEG or BMP</span>
-                <span class="browse-label"><svg class="icon"><use href="#upload"/></svg>Choose image</span>
+                <span class="file-types" id="uploadHint">Supports PNG, JPEG and BMP</span>
+                <span class="browse-label"><svg class="icon" aria-hidden="true"><use href="#upload"/></svg>Choose image</span>
               </button>
               <div id="previewContainer" class="preview-container" hidden><div class="preview-stage"><img id="previewImg" alt="Selected image"><span class="preview-verdict" id="previewVerdict" hidden></span></div><div class="file-row"><svg class="icon"><use href="#image"/></svg><div><strong id="fileName"></strong><span id="fileMeta"></span></div><button type="button" id="removeFile" class="icon-button remove-button" aria-label="Remove selected image">×</button></div></div>
               <div id="uploadError" class="notice error-notice" role="alert" hidden></div>
-              <button class="primary-button" id="analyzeBtn" disabled><svg class="icon" id="analyzeIcon"><use href="#scan"/></svg><span id="btnText">Analyze image</span><svg class="icon button-arrow"><use href="#arrow"/></svg></button>
+              <button class="primary-button" id="analyzeBtn" disabled><svg class="icon" id="analyzeIcon" aria-hidden="true"><use href="#scan"/></svg><span id="btnText">Analyze image</span><svg class="icon button-arrow" aria-hidden="true"><use href="#arrow"/></svg></button>
             </div>
           </section>
           <section class="panel output-panel" id="outputCard" aria-labelledby="resultTitle" aria-busy="false">
-            <div class="card-top"><h3 id="resultTitle"><svg class="icon"><use href="#scan"/></svg>Scan results</h3><span class="tiny-meta" id="resultState" role="status">Waiting for image</span></div>
+            <div class="card-top"><h3 id="resultTitle"><span class="card-icon"><svg class="icon" aria-hidden="true"><use href="#scan"/></svg></span>Scan results</h3><span class="tiny-meta" id="resultState" role="status">Waiting for image</span></div>
             <div id="resultsEmpty" class="results-empty">
               <svg class="radar" viewBox="0 0 160 160" fill="none" aria-hidden="true">
-                <defs><linearGradient id="sweep"><stop stop-color="currentColor" stop-opacity="0"/><stop offset="1" stop-color="currentColor" stop-opacity=".32"/></linearGradient></defs>
-                <g stroke="currentColor" opacity=".38"><circle cx="80" cy="80" r="67" stroke-dasharray="1 5" stroke-width="3"/><circle cx="80" cy="80" r="55"/><circle cx="80" cy="80" r="36"/><circle cx="80" cy="80" r="17"/><path d="M80 19v122M19 80h122" opacity=".65"/></g>
-                <path d="M80 80V25a55 55 0 0 1 47 26Z" fill="url(#sweep)"/><path d="m80 80 47-29" stroke="currentColor" stroke-width="1.5"/>
-                <g fill="currentColor"><circle cx="80" cy="80" r="3"/><circle cx="109" cy="62" r="3"/><circle cx="53" cy="103" r="2" opacity=".6"/></g>
+                <defs><linearGradient id="sweep" x1="0" x2="1" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity="0"/><stop offset="1" stop-color="currentColor" stop-opacity=".22"/></linearGradient></defs>
+                <g stroke="currentColor" opacity=".31"><circle cx="80" cy="80" r="70" stroke-dasharray="1 4"/><circle cx="80" cy="80" r="58"/><circle cx="80" cy="80" r="40"/><circle cx="80" cy="80" r="22"/><path d="M80 10v140M10 80h140" opacity=".55"/></g>
+                <path d="M80 80V22a58 58 0 0 1 51 30Z" fill="url(#sweep)"/><path d="m80 80 51-28" stroke="currentColor" stroke-opacity=".72" stroke-width="1.2"/>
+                <path d="M15 38V24h14m102 0h14v14m0 83v14h-14m-102 0H15v-14" stroke="currentColor" stroke-opacity=".48" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="80" cy="80" r="7" stroke="currentColor" stroke-opacity=".42"/>
+                <g fill="currentColor"><circle cx="80" cy="80" r="2.5"/><circle cx="114" cy="62" r="2.5"/><circle cx="53" cy="104" r="2" opacity=".5"/></g>
               </svg>
               <h4 id="emptyTitle">Ready when you are</h4><p id="emptyCopy">Choose an image to see the verdict and detector scores here.</p>
             </div>
@@ -266,17 +336,20 @@
         </div>
       </details>
       <details class="fold diagnostics" id="diagnostics"><summary><span class="live-dot" id="healthDot"></span>System diagnostics <span class="summary-note" id="healthStatus" role="status">Connecting…</span></summary><div class="fold-body">
-        <dl class="model-list"><div><dt>Statistical engine</dt><dd id="classicalHealth">Checking</dd></div><div><dt>Spatial model</dt><dd id="spatialHealth">Checking</dd></div><div><dt>JPEG model (CNN)</dt><dd id="jpegHealth">Checking</dd></div><div><dt>JPEG detector (DCTR)</dt><dd id="jpegDctrHealth">Checking</dd></div><div><dt>JPEG detector (CNN)</dt><dd id="jpegCnnHealth">Checking</dd></div></dl>
+        <dl class="model-list"><div><dt>Statistical engine</dt><dd id="classicalHealth">Checking</dd></div><div><dt>Spatial model</dt><dd id="spatialHealth">Checking</dd></div><div><dt>Primary JPEG model</dt><dd id="jpegHealth">Checking</dd></div><div><dt>Report-only JPEG detector (DCTR)</dt><dd id="jpegDctrHealth">Checking</dd></div><div><dt>Report-only JPEG detector (CNN)</dt><dd id="jpegCnnHealth">Checking</dd></div></dl>
         <button id="refreshHealth" class="text-button" type="button"><svg class="icon"><use href="#refresh"/></svg>Refresh status</button>
       </div></details>
-      <footer class="page-footer"><span>StegoShield &nbsp; / &nbsp; AI-Powered Image-Triggered Malware Detection</span><button class="nav-link" type="button" id="footerGuide">Scanner guide</button></footer>
+      <footer class="page-footer"><span>StegoShield image analysis</span><button class="nav-link" type="button" id="footerGuide">Scanner guide</button></footer>
     </main>
 <div class="sr-only" id="announcement" role="status" aria-live="polite"></div>
-<dialog id="login" aria-labelledby="loginTitle">
+<dialog id="login" class="app-dialog" aria-labelledby="loginTitle" aria-describedby="loginIntro">
   <button type="button" class="dismiss" aria-label="Close sign in" data-close>×</button>
   <form id="loginForm" method="dialog">
-    <h2 id="loginTitle">Sign in to StegoShield</h2>
-    <p id="loginIntro">Use your scanner account to run a scan and download reports.</p>
+    <header class="dialog-intro">
+      <span class="dialog-mark" aria-hidden="true"><svg class="icon"><use href="#shield"/></svg></span>
+      <h2 id="loginTitle">Sign in to StegoShield</h2>
+      <p id="loginIntro">Use your scanner account to run a scan and download reports.</p>
+    </header>
     <div id="googleOption" hidden>
       <button id="googleSignIn" type="button" class="secondary-button">
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -296,30 +369,45 @@
     <p id="loginError" role="alert" hidden></p>
     <button class="primary-button" type="submit" id="loginSubmit">Sign in</button>
   </form>
-  <div id="cloudActions" hidden><button class="text-button" id="createAccount">Create account</button>
-  <button class="text-button" id="resetPassword">Forgot password?</button></div>
+  <div id="cloudActions" hidden><button class="text-button" id="createAccount" type="button">Create account</button>
+  <button class="text-button" id="resetPassword" type="button">Forgot password?</button></div>
 </dialog>
-<dialog id="profile" aria-labelledby="profileTitle">
+<dialog id="profile" class="app-dialog" aria-labelledby="profileTitle">
   <button type="button" class="dismiss" aria-label="Close account" data-close>&times;</button>
-  <h2 id="profileTitle">My account</h2><p id="accountIdentity"></p><p id="accountMode"></p>
-  <label id="profileNameLabel" hidden>Display name<input id="profileName" autocomplete="nickname" required maxlength="60"></label>
-  <button id="changePassword" class="text-button" hidden>Send password reset email</button>
-  <label for="preferredMode">Theme</label><select id="preferredMode"><option value="dark">Dark</option><option value="light">Light</option></select>
+  <header class="dialog-intro">
+    <span class="dialog-mark" aria-hidden="true"><svg class="icon"><use href="#shield"/></svg></span>
+    <h2 id="profileTitle" tabindex="-1" autofocus>My account</h2>
+  </header>
+  <div class="account-summary"><p id="accountIdentity"></p><p id="accountMode"></p></div>
+  <div class="account-settings">
+    <label id="profileNameLabel" hidden>Display name<input id="profileName" autocomplete="nickname" required maxlength="60"></label>
+    <label for="preferredMode">Theme</label><select id="preferredMode"><option value="dark">Dark</option><option value="light">Light</option></select>
+    <button id="saveProfile" class="primary-button" type="button" hidden>Save profile</button>
+    <button id="changePassword" class="text-button" type="button" hidden>Send password reset email</button>
+  </div>
   <section id="mailControls" hidden><h3>Mailbox watcher</h3>
     <p id="mailNote"></p>
-    <p>Resume allows a running watcher to poll. It does not start a watcher or connect an inbox.</p>
+    <p>Resume polling from an already running watcher.</p>
     <button id="mailSwitch" class="secondary-button" type="button">Pause polling</button>
   </section>
-  <button id="saveProfile" class="secondary-button" hidden>Save profile</button>
-  <button id="deleteAccount" class="text-button" hidden>Delete account</button>
-  <p id="profileMessage" role="status"></p><button class="primary-button" id="endSession">Sign out</button>
+  <p id="profileMessage" role="status"></p>
+  <footer class="account-actions">
+    <button class="secondary-button" id="endSession" type="button">Sign out</button>
+    <button id="deleteAccount" class="text-button" type="button" hidden>Delete account</button>
+  </footer>
 </dialog>
-<dialog id="guide" aria-labelledby="guideTitle">
+<dialog id="guide" class="app-dialog" aria-labelledby="guideTitle">
   <button type="button" class="dismiss" aria-label="Close guide" data-close>×</button>
-  <h2 id="guideTitle">How it works</h2>
-  <h3>1. Choose an image</h3><p>Preview a PNG, BMP or JPEG up to 20 MB. For the best results, use an original RGB PNG.</p>
-  <h3>2. Run the scan</h3><p>Sign in to send the image to the scanner. It checks pixel patterns and looks for hidden scripts without running them.</p>
-  <h3>3. Review the evidence</h3><p>Check the verdict, detector scores and report. JPEGs always need review. A clean result cannot rule out every threat.</p>
+  <header class="dialog-intro">
+    <span class="dialog-mark" aria-hidden="true"><svg class="icon"><use href="#book"/></svg></span>
+    <h2 id="guideTitle" tabindex="-1" autofocus>How the scanner works</h2>
+  </header>
+  <ol class="guide-steps" role="list">
+    <li><span class="guide-mark" aria-hidden="true"><svg class="icon"><use href="#upload"/></svg></span><div><h3>Choose an image</h3><p>Preview a PNG, BMP or JPEG up to 20 MB. For the best results, use an original RGB PNG.</p></div></li>
+    <li><span class="guide-mark" aria-hidden="true"><svg class="icon"><use href="#scan"/></svg></span><div><h3>Run the scan</h3><p>Sign in to send the image to the scanner. It checks pixel patterns and looks for hidden scripts without running them.</p></div></li>
+    <li><span class="guide-mark" aria-hidden="true"><svg class="icon"><use href="#report"/></svg></span><div><h3>Review the evidence</h3><p>Check the verdict, detector scores and report. JPEGs always need review. A clean result cannot rule out every threat.</p></div></li>
+  </ol>
+  <button class="primary-button" type="button" data-close>Done</button>
 </dialog>
 </body>
 </html>

@@ -1,14 +1,17 @@
 /* StegoShield Service Worker - PWA & Web Share Target Handler */
-const CACHE_NAME = 'stegoshield-shell-v35';
+const CACHE_NAME = 'stegoshield-shell-v39';
 const SHARED_CACHE = 'stegoshield-shared-v1';
 
 const PRECACHE_ASSETS = [
 
-  '/static/dashboard.css?v=35',
-  '/static/analysis-view.js?v=35',
-  '/static/workspace.js?v=35',
-  '/static/personal.js?v=35',
-  '/static/dashboard.js?v=35',
+  '/static/dashboard.css?v=39',
+  '/static/studio.css?v=39',
+  '/static/workflows.css?v=39',
+  '/static/dialogs.css?v=39',
+  '/static/analysis-view.js?v=39',
+  '/static/workspace.js?v=39',
+  '/static/personal.js?v=39',
+  '/static/dashboard.js?v=39',
   '/static/manifest.webmanifest',
   '/static/icons/icon.svg',
   '/static/icons/icon-192.png',

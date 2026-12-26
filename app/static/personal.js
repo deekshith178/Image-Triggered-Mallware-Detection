@@ -7,7 +7,7 @@
     return el;
   };
   const label={CLEAN:"No detection",STEGO_DETECTED:"Flagged",UNCERTAIN:"Review"};
-  let api,identity,tools,leave,refresh=0,codeClient,googleLoader;
+  let api,identity,tools,leave,refresh=0,mailVersion=0,mailAction=false,codeClient,googleLoader;
   function profile(name){
     $("greeting").textContent="Welcome, "+name;
     const avatar=$("portrait");
@@ -28,7 +28,7 @@
     if(home) tools.navigate("overview");
   }
   function overview(rows){
-    $("overviewNote").textContent=rows.length?"Based on "+rows.length+" most recent saved scans.":"Your first scan will appear here.";
+    $("overviewNote").textContent=rows.length?"Showing "+rows.length+" recent saved "+(rows.length===1?"scan.":"scans."):"Run your first scan to see results and activity here.";
     $("totals").replaceChildren();
     for(const key of ["",...Object.keys(label)]){
       const card=make("div","");
@@ -45,19 +45,30 @@
     $("weekChart").replaceChildren();
     for(const {date,count} of days){
       const day=make("div",""),bar=make("i","");
-      bar.style.height=(count*82/max+2)+"px";
+      bar.style.setProperty?.("--bar-height",(count*100/max)+"%");
       day.title=date.toLocaleDateString()+" · "+count+" scans";
-      day.append(make("strong",count),bar,make("small",date.toLocaleDateString(undefined,{weekday:"short"})));
+      const track=make("span","");
+      track.className="chart-track";
+      bar.dataset.empty=String(count===0);
+      track.append(bar);
+      day.append(make("strong",count),track,make("small",date.toLocaleDateString(undefined,{weekday:"short"})));
       $("weekChart").append(day);
     }
     $("latest").replaceChildren();
     for(const r of rows.slice(0,4)){
       const item=make("li","");
-      item.dataset.verdict=r.verdict;
-      item.append(make("strong",label[r.verdict]||r.verdict),make("small",(r.source==="gmail"?"Gmail · ":"")+(r.format||"Image")+" · "+new Date(r.time).toLocaleString()));
+      const details=make("div",""),badge=make("strong",label[r.verdict]||r.verdict);
+      badge.dataset.verdict=r.verdict;
+      details.append(make("bdi",r.filename || (r.source==="gmail"?"Gmail attachment":(r.format||"Image")+" scan")),
+        make("small",(r.format||"Image")+" · "+new Date(r.time).toLocaleString()));
+      item.append(details,badge);
       $("latest").append(item);
     }
-    if(!rows.length) $("latest").append(make("li","No scans yet"));
+    if(!rows.length){
+      const empty=make("li","No saved scans yet.");
+      empty.className="workflow-empty";
+      $("latest").append(empty);
+    }
   }
   function gmailHistory(rows){
     const messages=rows.filter(r=>r.source==="gmail");
@@ -66,18 +77,27 @@
     $("gmailNote").textContent=messages.length?
       messages.length+" recent "+(messages.length===1?"scan":"scans")+" · "+count+" for review. Download reports in History.":
       "No recent Gmail scans.";
-    $("inboxTab").textContent=count?"Gmail ("+count+" for review)":"Gmail";
+    const tab=$("inboxTab");
+    const navLabel=tab.querySelector?.(".nav-label");
+    const accessibleLabel=count?"Gmail ("+count+" for review)":"Gmail";
+    if(navLabel){
+      navLabel.textContent=count?"Gmail ("+count+")":"Gmail";
+      tab.setAttribute("aria-label",accessibleLabel);
+    }else{
+      tab.textContent=accessibleLabel;
+    }
     for(const row of messages){
       const li=make("li","");
       const badge=make("strong",label[row.verdict]);
       badge.dataset.verdict=row.verdict;
-      li.append(make("div",new Date(row.time).toLocaleString()+" · "+row.format),badge);
+      const details=make("div","");
+      details.append(make("bdi",row.filename||((row.format||"Image")+" attachment")),make("small",new Date(row.time).toLocaleString()));
+      li.append(details,badge);
       $("gmailRows").append(li);
     }
   }
-  async function open(view){
+  async function refreshActivity(view){
     const version=++refresh;
-    if(view==="inbox") mail();
     try{
       const response=await api("/history",{cache:"no-store"});
       if(!response.ok) throw new Error();
@@ -88,8 +108,12 @@
     }catch{
       if(version!==refresh) return;
       const id=view==="overview"?"overviewNote":"gmailNote";
-      $(id).textContent="History unavailable. Check your connection and retry.";
+      $(id).textContent="Saved scans are unavailable. Check your connection and try again.";
     }
+  }
+  async function open(view){
+    if(view==="inbox") await Promise.all([refreshActivity(view),mail()]);
+    else await refreshActivity(view);
   }
   function loadGoogle(){
     return googleLoader ||= new Promise((resolve,reject)=>{
@@ -101,23 +125,31 @@
     });
   }
   async function mail(action="",code){
+    if(mailAction) return;
+    const version=++mailVersion;
     const status=$("gmailStatus");
     const progress=$("gmailProgress");
-    progress.hidden=true;
-    progress.textContent="";
-    status.textContent="Checking connection…";
-    for(const id of ["gmailConnect","gmailPause","gmailDisconnect","gmailCheck"]) $(id).hidden=true;
+    const controls=["gmailConnect","gmailPause","gmailDisconnect","gmailCheck","gmailRefresh"];
+    if(action){
+      mailAction=true;
+      status.textContent=action==="check"?"Checking for new attachments…":"Updating inbox monitoring…";
+      for(const id of controls) $(id).disabled=true;
+    }
+    let checkError="";
     try{
       const response=await api("/gmail"+(action?"/"+action:""),action?{
         method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"StegoShield"},
         body:JSON.stringify(code?{code}:{})
       }:{cache:"no-store"});
       const data=await response.json();
+      if(version!==mailVersion) return;
       if(response.status===404) throw new Error("Restart the Firebase server to load Gmail automation.");
       if(!response.ok) throw new Error(typeof data.detail==="string"?data.detail:"Action failed.");
       if(data.connected){
+        $("gmailConnect").hidden=true;
         $("gmailCheck").hidden=!!data.paused || !data.configured;
         const mode=!data.configured?"OAuth settings missing":data.paused?"Paused":"Enabled";
+        status.dataset.mode=!data.configured?"error":data.paused?"paused":"enabled";
         status.textContent=data.email+" · "+mode+" · "+data.checked+" scanned · "+data.alerts+" flagged or uncertain. "+
           (data.last?"Last completed check "+new Date(data.last*1000).toLocaleString()+". ":"")+(data.notice||"");
         const notes=[];
@@ -134,11 +166,19 @@
         $("gmailPause").hidden=$("gmailDisconnect").hidden=false;
         $("gmailPause").textContent=data.paused?"Resume":"Pause";
         $("gmailPause").onclick=()=>mail(data.paused?"resume":"pause");
-      }else if(!data.configured){
-        status.textContent="Gmail is off. Run setup-gmail.bat with the Google OAuth web client file to enable monitoring.";
       }else{
+        status.dataset.mode="off";
+        $("gmailCheck").hidden=$("gmailPause").hidden=$("gmailDisconnect").hidden=true;
+        progress.hidden=true;
+        progress.textContent="";
+        if(!data.configured){
+          $("gmailConnect").hidden=true;
+          status.textContent="Gmail is off. Run setup-gmail.bat with the Google OAuth web client file to enable monitoring.";
+          return;
+        }
         status.textContent=data.revoked===false?"Disconnected locally. Remove access in your Google Account too.":"No Gmail inbox connected.";
         await loadGoogle();
+        if(version!==mailVersion) return;
         codeClient=window.google.accounts.oauth2.initCodeClient({
           client_id:data.client_id,scope:"https://www.googleapis.com/auth/gmail.readonly",
           ux_mode:"popup",include_granted_scopes:false,select_account:true,
@@ -148,10 +188,22 @@
         $("gmailConnect").hidden=false;
       }
     }catch(e){
-      if(action==="check"){
-        await mail();
-        status.textContent+=" "+e.message;
-      }else status.textContent=e.message+" Select Refresh to retry.";
+      if(version!==mailVersion) return;
+      if(action==="check") checkError=e.message;
+      status.dataset.mode="error";
+      status.textContent=e.message+" Select Refresh to retry.";
+    }finally{
+      if(action){
+        mailAction=false;
+        for(const id of controls) $(id).disabled=false;
+      }
+    }
+    if(checkError){
+      await mail();
+      if(mailVersion===version+1){
+        status.dataset.mode="error";
+        status.textContent+=" "+checkError;
+      }
     }
   }
   function mount(deps){
@@ -161,7 +213,7 @@
     $("gmailRefresh").onclick=()=>open("inbox");
     $("gmailCheck").onclick=async()=>{
       await mail("check");
-      await open("activity");
+      await refreshActivity("inbox");
     };
     $("gmailConnect").onclick=()=>codeClient.requestCode();
     $("gmailDisconnect").onclick=()=>{if(confirm("Stop monitoring and revoke the Gmail connection? Existing reports remain in History.")) mail("disconnect");};

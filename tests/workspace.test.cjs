@@ -9,6 +9,7 @@ function setup(options={}) {
   const nodes = {};
   const element = tag => ({
     tag, children:[], value:"", dataset:{}, style:{}, hidden:true,
+    classList:{toggle(){}},
     append(...items){this.children.push(...items)},
     replaceChildren(){this.children=[]},
     querySelector(name){return this.children.find(c=>c.tag===name) ||
@@ -17,11 +18,25 @@ function setup(options={}) {
   const get = name => nodes[name] ||= element(name);
   const window = {StegoView:View};
   vm.runInNewContext(fs.readFileSync(require.resolve("../app/static/workspace.js"),"utf8"),
-    {window, document:{getElementById:get,createElement:element,documentElement:{dataset:{}},querySelectorAll:()=>[]},
+    {window, document:{getElementById:get,createElement:element,documentElement:{dataset:{}},querySelectorAll:()=>[],
+      querySelector:get},
     URL:{createObjectURL:()=> "blob:sample",revokeObjectURL(){}}});
   const tools = window.ScannerTools.mount({signedIn:()=>true,busy:()=>false,...options});
   return {get,tools};
 }
+test("Navigation explains an active scan and clears the message when scanning ends",()=>{
+  let scanning=true;
+  const {get,tools}=setup({busy:()=>scanning});
+  tools.navigate("compare");
+  assert.equal(tools.active(),"workspace");
+  assert.equal(get("toolNavigationNote").hidden,false);
+  assert.match(get("toolNavigationNote").textContent,/stop the active scan/);
+  scanning=false;
+  tools.clearNavigationNote();
+  assert.equal(get("toolNavigationNote").hidden,true);
+  tools.navigate("compare");
+  assert.equal(tools.active(),"compare");
+});
 test("Batch rejects excess files and stops after a rate limit", async()=>{
   let calls=0;
   const {get,tools}=setup({scan:async()=>{
@@ -35,6 +50,8 @@ test("Batch rejects excess files and stops after a rate limit", async()=>{
   await tools.runBatch();
   assert.equal(calls,2);
   assert.match(get("batchStatus").textContent,/1 completed.*1 failed.*1 unfinished/);
+  assert.match(get("batchStatus").textContent,/Retry later/);
+  assert.equal(get("batchRows").children[2].querySelector("strong").textContent,"Not scanned");
   assert.equal(get("batchRows").children[0].children.length,5);
 });
 test("History filters verdicts and discards stale account responses",async()=>{
@@ -62,6 +79,9 @@ test("Compare highlights a one-channel change and rejects mismatched dimensions"
   }
   assert.match(get("compareStatus").textContent,/1 of 2.*50.00%/);
   assert.deepEqual(ctx.output,[17,23,30,255,182,248,94,255]);
+  await get("rightFile").onchange({target:{files:[{name:"sample.txt",type:"text/plain",size:123}]}});
+  assert.equal(get("diffPanel").hidden,true);
+  assert.equal(get("rightImage").hidden,true);
   get("rightImage").naturalWidth=1;
   await choose("right");
   assert.equal(get("diffPanel").hidden,true);

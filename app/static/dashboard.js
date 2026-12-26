@@ -234,7 +234,7 @@
       $("login").close();
       show("jobHistory", hasHistory);
       if (identity.cloud) syncProfile(true);
-      window.Personal.start(name,!resumeScan && !selectedFile && tools.active()==="workspace");
+      window.Personal.start(name,!resumeScan && !selectedFile && tools.active()==="workspace" && location.hash!=="#workspace");
       say("Signed in.");
       if (resumeScan === "batch") tools.runBatch();
       else if (resumeScan === "history" || tools.active()==="history") tools.loadHistory();
@@ -460,7 +460,14 @@
     if ($("resultDetails")) show("resultDetails", true);
     $("resultState").textContent = "ANALYSIS COMPLETE";
     result = data;
-    $("verdictText").focus({ preventScroll: true });
+    const heading = $("verdictText");
+    if (heading.getClientRects().length) {
+      heading.focus({ preventScroll: true });
+      const bounds = heading.getBoundingClientRect();
+      if (bounds.top < 0 || bounds.bottom > window.innerHeight) {
+        heading.scrollIntoView({ block: "nearest", behavior: "instant" });
+      }
+    }
     say(`Analysis complete. ${title}.`);
   }
   // Static analysis of a recovered payload. Every value goes in with textContent: indicator
@@ -1225,6 +1232,7 @@
     } finally {
       stopElapsed();
       request = null;
+      tools.clearNavigationNote();
       setBusy(false);
       if (result) $("sessionState").textContent = "Analysis complete";
       if ($("jobHistory").open) refreshJobs();
@@ -1339,6 +1347,7 @@
     $("themeToggle").setAttribute("aria-pressed", String(dark));
     $("themeToggle").setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
     $("themeToggle").querySelector("use").setAttribute("href", dark ? "#sun" : "#moon");
+    document.querySelector('meta[name="theme-color"]').content = dark ? "#090d13" : "#f1f5f8";
   }
   applyTheme(storedTheme() || "dark");
   $("themeToggle").addEventListener("click", () => {
@@ -1352,35 +1361,104 @@
   }, 60000);
   // A static projection of a sampled wave field. Redraw only on resize or theme change.
   function drawField() {
-    const canvas = $("terrain"), w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = w*dpr; canvas.height = h*dpr;
-    const c = canvas.getContext("2d"), dark = root.dataset.theme === "dark";
-    c.scale(dpr,dpr);
-    const ink = dark ? "186,248,102" : "62,116,28";
-    const stroke = (alpha) => "rgba(" + ink + "," + alpha + ")";
-    for (let i=0;i<49;i++) {
-      const z = i/48;
-      c.beginPath();
-      for (let j=0;j<=170;j++) {
-        const u=j/170, x=w*u;
-        const wave = .16*Math.sin(7*u + z*3) + .055*Math.sin(15*u-z*4);
-        const peak = Math.exp(-Math.pow((u-.63-z*.09)/.155,2));
-        const y = h*(.52 + .43*z + wave - (.41-.30*z)*peak);
-        if (!j) c.moveTo(x,y); else c.lineTo(x,y);
-        if (j%2 === 0) {
-          c.fillStyle=stroke((.33+.6*peak)*(1-.4*z));
-          c.fillRect(x,y,1.4,1.4);
-        }
+    const canvas = $("terrain");
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    const context = canvas.getContext("2d");
+    if (!width || !height || !context) return;
+
+    const scale = Math.min(devicePixelRatio || 1, 2);
+    const dark = root.dataset.theme === "dark";
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    context.scale(scale, scale);
+
+    const mist = context.createRadialGradient(width * .72, height * .54, 0,
+      width * .72, height * .54, width * .48);
+    mist.addColorStop(0, dark ? "rgba(16,119,134,.22)" : "rgba(82,186,189,.22)");
+    mist.addColorStop(.48, dark ? "rgba(45,110,181,.10)" : "rgba(75,140,205,.10)");
+    mist.addColorStop(1, "transparent");
+    context.fillStyle = mist;
+    context.fillRect(0, 0, width, height);
+
+    // Project the far grid to a narrower horizon and sample a rolling ridge in depth.
+    const depthSteps = 42;
+    const widthSteps = 96;
+    const grid = Array.from({ length: depthSteps + 1 }, (_, row) => {
+      const depth = row / depthSteps;
+      const bell = (value) => Math.exp(-value * value);
+      return Array.from({ length: widthSteps + 1 }, (_, column) => {
+        const u = column / widthSteps;
+        const ridge = .84 * bell((u - .62 - .17 * depth) / .115) * bell((depth - .46) / .28);
+        const shoulder = .41 * bell((u - .93 + .17 * depth) / .095) * bell((depth - .68) / .27);
+        const foothill = .42 * bell((u - .39 + .09 * depth) / .17) * bell((depth - .62) / .36);
+        const ripples = .072 * Math.sin(18 * u + 6 * depth) + .029 * Math.sin(40 * u - 12 * depth);
+        const elevation = ridge + shoulder + foothill + ripples;
+        return [width * (.18 * (1 - depth) + u * (.76 + .27 * depth)),
+          height * (.39 + .65 * depth - elevation * (.42 + .22 * depth))];
+      });
+    });
+    const gradient = context.createLinearGradient(0, 0, width, height * .84);
+    gradient.addColorStop(0, dark ? "#2b70c0" : "#2d63a6");
+    gradient.addColorStop(.43, dark ? "#4f9ce9" : "#377fc8");
+    gradient.addColorStop(.72, dark ? "#77fcd9" : "#018579");
+    gradient.addColorStop(1, dark ? "#5daef7" : "#527fc6");
+    const trace = (points) => {
+      context.beginPath();
+      context.moveTo(...points[0]);
+      for (const point of points.slice(1)) context.lineTo(...point);
+      context.stroke();
+    };
+
+    context.strokeStyle = gradient;
+    for (let column = 0; column <= widthSteps; column += 3) {
+      context.lineWidth = column % 12 === 0 ? .62 : .42;
+      context.globalAlpha = column % 12 === 0 ? .32 : .18;
+      trace(grid.map(row => row[column]));
+    }
+    for (let row = 0; row <= depthSteps; row++) {
+      const highlight = row % 7 === 0;
+      if (dark && highlight) {
+        context.lineWidth = 3;
+        context.globalAlpha = .09;
+        trace(grid[row]);
       }
-      c.strokeStyle = stroke(.14+.17*(1-z)); c.lineWidth=.65; c.stroke();
+      context.lineWidth = highlight ? .88 : .54;
+      context.globalAlpha = highlight ? .72 : .26 + .12 * row / depthSteps;
+      trace(grid[row]);
     }
-    for(const u of [.31,.62,.89]) {
-      const x=u*w,y=h*(u===.62?.20:u===.31?.53:.39);
-      c.strokeStyle=stroke(.55);c.lineWidth=1;c.beginPath();
-      c.moveTo(x-5,y);c.lineTo(x+5,y);c.moveTo(x,y-5);c.lineTo(x,y+5);c.stroke();
+
+    // Fixed locations keep the field still when the canvas resizes.
+    context.fillStyle = dark ? "#a2ffec" : "#007e88";
+    for (let i = 0; i < 40; i++) {
+      const row = 3 + (i * 11 % (depthSteps - 4));
+      const column = 23 + (i * 23 % (widthSteps - 26));
+      const [x, y] = grid[row][column];
+      const bright = i % 10 === 0;
+      context.globalAlpha = bright ? .92 : .28 + .09 * (i % 4);
+      context.beginPath();
+      context.arc(x, y, bright ? 1.45 : .68, 0, Math.PI * 2);
+      context.fill();
+      if (bright) {
+        context.globalAlpha = .32;
+        context.lineWidth = .75;
+        context.beginPath();
+        context.arc(x, y, 3.9, 0, Math.PI * 2);
+        context.stroke();
+      }
     }
+
+    const fade = context.createLinearGradient(0, 0, width, 0);
+    fade.addColorStop(0, "transparent");
+    fade.addColorStop(.12, "transparent");
+    fade.addColorStop(.48, "black");
+    fade.addColorStop(.9, "black");
+    fade.addColorStop(1, "transparent");
+    context.globalAlpha = 1;
+    context.globalCompositeOperation = "destination-in";
+    context.fillStyle = fade;
+    context.fillRect(0, 0, width, height);
+    context.globalCompositeOperation = "source-over";
   }
   new ResizeObserver(drawField).observe($("terrain"));
   $("themeToggle").addEventListener("click", drawField);
@@ -1432,7 +1510,7 @@
         accountName = session.name;
         authorization = session.token;
         syncProfile(true);
-        window.Personal.start(session.name,!selectedFile && tools.active()==="workspace" && !location.search);
+        window.Personal.start(session.name,!selectedFile && tools.active()==="workspace" && !location.search && location.hash!=="#workspace");
         $("accountLabel").textContent="Account";
         if (tools.active()==="history") tools.loadHistory();
       }
@@ -1441,37 +1519,31 @@
 
   // PWA Install Prompt handling
   let deferredPrompt = null;
+  const installButton = $("installAppBtn");
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#workspace" && tools.active() !== "workspace") tools.navigate("workspace");
+  });
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferredPrompt = e;
-    const installBtn = $("installAppBtn");
-    if (installBtn) {
-      installBtn.style.display = "flex";
-      installBtn.addEventListener("click", async () => {
-        installBtn.style.display = "none";
-        if (deferredPrompt) {
-          deferredPrompt.prompt();
-          await deferredPrompt.userChoice;
-          deferredPrompt = null;
-        }
-      });
-    }
-    const topbarBtn = $("topbarInstallBtn");
-    if (topbarBtn) {
-      topbarBtn.style.display = "inline-flex";
-      topbarBtn.addEventListener("click", async () => {
-        topbarBtn.style.display = "none";
-        if (deferredPrompt) {
-          deferredPrompt.prompt();
-          await deferredPrompt.userChoice;
-          deferredPrompt = null;
-        }
-      });
+    installButton.style.display = "flex";
+  });
+  installButton.addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    const installPrompt = deferredPrompt;
+    deferredPrompt = null;
+    installButton.style.display = "none";
+    try {
+      await installPrompt.prompt();
+    } catch {
+      say("Could not open the StegoShield install prompt.");
     }
   });
 
   window.addEventListener("appinstalled", () => {
-    say("Image Analysis installed successfully!");
+    deferredPrompt = null;
+    installButton.style.display = "none";
+    say("StegoShield installed.");
   });
 
 })();

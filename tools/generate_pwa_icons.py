@@ -1,69 +1,82 @@
-"""Generate PWA icons (PNG and SVG) for StegoShield."""
-import os
+"""Render the StegoShield scanner mark for browsers and installed apps."""
+from pathlib import Path
+
 from PIL import Image, ImageDraw
 
+BACKGROUND = "#111720"
+BORDER = "#24303d"
+MINT = "#47e2c0"
+SHIELD_TINT = "#18313a"
+
+SHIELD_TOP = [(16, 3), (27, 7.5), (27, 14.7)]
+SHIELD_CURVES = [((27, 20.7), (21.8, 25.5), (16, 29)), ((10.2, 25.5), (5, 20.7), (5, 14.7))]
+SHIELD_TAIL = [(5, 7.5), (16, 3)]
+SCAN_LINES = [
+    [(12.8, 10.5), (10.5, 10.5), (10.5, 12.8)],
+    [(19.2, 10.5), (21.5, 10.5), (21.5, 12.8)],
+    [(10.5, 17.9), (10.5, 20.2), (12.8, 20.2)],
+    [(19.2, 20.2), (21.5, 20.2), (21.5, 17.9)],
+    [(9, 15.4), (23, 15.4)],
+]
+
+
+def outline_points():
+    points = SHIELD_TOP.copy()
+    for first_control, second_control, end in SHIELD_CURVES:
+        start = points[-1]
+        for step in range(1, 17):
+            t = step / 16
+            s = 1 - t
+            points.append(tuple(
+                s**3 * a + 3 * s**2 * t * b + 3 * s * t**2 * c + t**3 * d
+                for a, b, c, d in zip(start, first_control, second_control, end)
+            ))
+    return points + SHIELD_TAIL
+
+
+def raster_icon(size, *, maskable=False):
+    full = size * 4
+    image = Image.new("RGBA", (full, full), BACKGROUND if maskable else (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    if not maskable:
+        draw.rounded_rectangle((0, 0, full - 1, full - 1), radius=round(full * .22),
+                               fill=BACKGROUND, outline=BORDER, width=round(full * .012))
+    proportion = .67 if maskable else .8
+    offset = full * (1 - proportion) / 2
+    scale = full * proportion / 32
+
+    def position(point):
+        return tuple(offset + coordinate * scale for coordinate in point)
+
+    shield = list(map(position, outline_points()))
+    draw.polygon(shield, fill=SHIELD_TINT)
+    draw.line(shield, fill=MINT, width=round(1.7 * scale), joint="curve")
+    for line in SCAN_LINES:
+        draw.line(list(map(position, line)), fill=MINT, width=round(1.5 * scale), joint="curve")
+    x, y = position((16, 15.4))
+    r = 2.1 * scale
+    draw.ellipse((x - r, y - r, x + r, y + r), fill=MINT)
+    return image.resize((size, size), Image.Resampling.LANCZOS)
+
+
 def generate():
-    icons_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "static", "icons")
-    os.makedirs(icons_dir, exist_ok=True)
+    icons_dir = Path(__file__).resolve().parents[1] / "app" / "static" / "icons"
+    icons_dir.mkdir(parents=True, exist_ok=True)
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect x="3" y="3" width="506" height="506" rx="110" fill="{BACKGROUND}" stroke="{BORDER}" stroke-width="6"/>
+  <g transform="translate(51.2 51.2) scale(12.8)" stroke="{MINT}" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 3 27 7.5v7.2c0 6-5.2 10.8-11 14.3C10.2 25.5 5 20.7 5 14.7V7.5Z" fill="{SHIELD_TINT}" stroke-width="1.7"/>
+    <path d="M12.8 10.5h-2.3v2.3m8.7-2.3h2.3v2.3m0 5.1v2.3h-2.3m-8.7-2.3v2.3h2.3M9 15.4h14" fill="none" stroke-width="1.5"/>
+    <circle cx="16" cy="15.4" r="2.1" fill="{MINT}" stroke="none"/>
+  </g>
+</svg>
+'''
+    (icons_dir / "icon.svg").write_text(svg, encoding="utf-8")
+    for size in (192, 512):
+        raster_icon(size).save(icons_dir / f"icon-{size}.png")
+    raster_icon(512, maskable=True).save(icons_dir / "icon-maskable.png")
+    raster_icon(64).save(icons_dir / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
 
-    svg_content = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0a1813"/>
-      <stop offset="100%" stop-color="#163328"/>
-    </linearGradient>
-    <linearGradient id="shieldGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="100%" stop-color="#059669"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <path d="M256 72 L120 128 V248 C120 348 256 428 256 428 C256 428 392 348 392 248 V128 Z" fill="none" stroke="url(#shieldGrad)" stroke-width="28" stroke-linejoin="round"/>
-  <path d="M190 250 L236 296 L324 196" fill="none" stroke="#34d399" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="256" cy="148" r="10" fill="#6ee7b7"/>
-  <circle cx="330" cy="280" r="8" fill="#6ee7b7"/>
-  <circle cx="180" cy="320" r="8" fill="#6ee7b7"/>
-</svg>"""
-
-    with open(os.path.join(icons_dir, "icon.svg"), "w", encoding="utf-8") as f:
-        f.write(svg_content)
-
-    def draw_icon(size, padding=0.0):
-        img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(img)
-        pad = int(size * padding)
-        bg_box = [pad, pad, size - pad, size - pad]
-        radius = int(size * 0.22) if padding == 0.0 else int(size * 0.28)
-        draw.rounded_rectangle(bg_box, radius=radius, fill=(10, 24, 19, 255), outline=(22, 51, 40, 255), width=max(1, int(size * 0.02)))
-        
-        scale = (size - 2 * pad) / 512.0
-        ox, oy = pad, pad
-        
-        def pt(x, y):
-            return (ox + x * scale, oy + y * scale)
-        
-        shield_pts = [
-            pt(256, 92), pt(140, 140), pt(140, 248),
-            pt(256, 408),
-            pt(372, 248), pt(372, 140)
-        ]
-        draw.polygon(shield_pts, fill=(16, 45, 35, 255), outline=(16, 185, 129, 255))
-        
-        chk_pts = [pt(200, 250), pt(240, 290), pt(316, 204)]
-        draw.line(chk_pts, fill=(52, 211, 153, 255), width=max(2, int(size * 0.05)), joint="curve")
-        
-        r = max(2, int(size * 0.02))
-        for (px, py) in [(256, 160), (320, 310), (190, 310)]:
-            p = pt(px, py)
-            draw.ellipse([p[0]-r, p[1]-r, p[0]+r, p[1]+r], fill=(110, 231, 183, 255))
-        
-        return img
-
-    draw_icon(512, padding=0.0).save(os.path.join(icons_dir, "icon-512.png"), format="PNG")
-    draw_icon(192, padding=0.0).save(os.path.join(icons_dir, "icon-192.png"), format="PNG")
-    draw_icon(512, padding=0.15).save(os.path.join(icons_dir, "icon-maskable.png"), format="PNG")
-    draw_icon(32, padding=0.0).save(os.path.join(icons_dir, "favicon.ico"), format="ICO")
-    print(f"Generated icons in {icons_dir}")
 
 if __name__ == "__main__":
     generate()

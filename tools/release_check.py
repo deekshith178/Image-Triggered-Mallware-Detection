@@ -48,6 +48,26 @@ def check_models(root):
     return checks, hashes
 
 
+def check_dashboard_assets(client, page):
+    """Catch partial deployments even when the dashboard HTML returns 200."""
+    static = ROOT / "app" / "static"
+    pattern = r'(?:href|src)="(/static/([\w.-]+\.(?:css|js))\?v=\d+)"'
+    assets = re.findall(pattern, (static / "index.html").read_text(encoding="utf-8"))
+    if not assets or re.findall(pattern, page.text) != assets:
+        return False
+    for url, name in [("/sw.js", "sw.js"), *assets]:
+        path = static / name
+        if not path.is_file():
+            return False
+        response = client.get(url)
+        types = {"text/css"} if name.endswith(".css") else {"application/javascript", "text/javascript"}
+        if response.status_code != 200 or response.headers.get("content-type", "").split(";")[0] not in types:
+            return False
+        if response.text.replace("\r\n", "\n") != path.read_text(encoding="utf-8"):
+            return False
+    return True
+
+
 def check_service(client, page=None):
     # Never send credentials or follow redirects. Record only booleans.
     if page is None:
@@ -57,6 +77,7 @@ def check_service(client, page=None):
     return {
         "dashboard": page.status_code == 200 and 'id="loginForm"' in page.text
                      and "no-store" in page.headers.get("cache-control", ""),
+        "dashboard_assets": page.status_code == 200 and check_dashboard_assets(client, page),
         "ready": info.get("ready") is True and info.get("degraded") is False,
         "anonymous_upload_blocked": client.post("/analyze").status_code == 401,
         "anonymous_report_blocked": client.get("/reports/req_1234567890123_abcdefabcdef.html").status_code == 401,

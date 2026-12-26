@@ -160,15 +160,19 @@ def test_detector_summary_never_invents_a_score():
 
 @needs_node
 def test_scripts_parse():
-    for name in ("analysis-view.js", "dashboard.js", "workspace.js", "sw.js"):
+    for name in ("analysis-view.js", "dashboard.js", "workspace.js", "personal.js", "sw.js"):
         res = subprocess.run([NODE, "--check", os.path.join(STATIC, name)],
                              capture_output=True, text=True, timeout=30)
         assert res.returncode == 0, f"{name}: {res.stderr}"
 
 
 def test_every_element_the_dashboard_uses_exists():
-    html, js = read("index.html"), read("dashboard.js") + read("workspace.js")
-    ids = set(re.findall(r'\bid="([^"]+)"', html))
+    html, js = read("index.html"), read("dashboard.js") + read("workspace.js") + read("personal.js")
+    all_ids = re.findall(r'\sid="([^"]+)"', html)
+    ids = set(all_ids)
+    assert len(ids) == len(all_ids), "Duplicate IDs can bind controls to the wrong view"
+    assert set(re.findall(r'<use\s+href="#([^"]+)"', html)) <= ids
+    assert set(re.findall(r'\sdata-view="([^"]+)"', html)) <= ids
     used = set(re.findall(r'\$\("([A-Za-z0-9_-]+)"\)', js))
     assert used - ids == set()
 
@@ -194,7 +198,12 @@ def test_scripts_load_in_order_and_are_precached():
     # Asset URLs carry the shell version (?v=N) so a new release is a new URL that no cache can
     # hold stale; the page and the service worker must reference the same versioned URLs.
     version = re.search(r"stegoshield-shell-v(\d+)", sw).group(1)
-    for asset in ("/static/analysis-view.js", "/static/dashboard.js", "/static/dashboard.css"):
+    assets = re.findall(r'(?:href|src)="(/static/[^"?]+\.(?:css|js))(?:\?[^"]*)?"', html)
+    assert {"/static/analysis-view.js", "/static/dashboard.js", "/static/dashboard.css",
+            "/static/workspace.js", "/static/personal.js"} <= set(assets)
+    assert len(assets) == len(set(assets))
+    for asset in assets:
+        assert os.path.isfile(os.path.join(STATIC, asset[len("/static/"):]))
         versioned = f"{asset}?v={version}"
         assert f'"{versioned}"' in html, versioned
         assert f"'{versioned}'" in sw, versioned
@@ -202,7 +211,7 @@ def test_scripts_load_in_order_and_are_precached():
 
 
 def test_server_data_is_never_written_as_html():
-    js = read("dashboard.js") + read("analysis-view.js") + read("workspace.js")
+    js = read("dashboard.js") + read("analysis-view.js") + read("workspace.js") + read("personal.js")
     assert "innerHTML" not in js and "insertAdjacentHTML" not in js and "document.write" not in js
 
 

@@ -1,9 +1,16 @@
 # AI-Powered Image-Triggered Malware Detection — Current Plan
 
-Updated 2026-12-11. This is the authoritative worklist, paired with PROGRESS.md.
+Updated 2026-12-27. This is the authoritative worklist, paired with PROGRESS.md.
 The former plan1.md worklist is consolidated here; it is no longer required for orientation.
 
 ## Scope and acceptance
+
+### Dashboard and release handoff 2026-12-27
+
+- [x] Dashboard v39, six views, account dialogs, responsive navigation, cache alignment and live asset verification. Release checkout passed 41 focused Python tests and 14 Node tests.
+- [ ] Publish the reviewed changes, confirm CI including the Pillow audit and rerun release_check in a clean environment with verified external model files.
+- [ ] Verify fresh accounts and isolation, consecutive Gmail attachments, scan results and report downloads on the target deployment. Keep JPEG review-only pending user training and independent evaluation.
+
 
 ### StegoShield scope (unchanged)
 
