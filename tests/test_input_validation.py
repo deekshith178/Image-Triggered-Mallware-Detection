@@ -60,6 +60,16 @@ def test_validator_rejects_unsupported_formats(fmt, kw):
     assert e.value.status_code == 415 and "Unsupported image format" in e.value.detail
 
 
+@pytest.mark.parametrize("header", [b"II*\0", b"MM\0*", b"II+\0", b"MM\0+", b"II\0*", b"MM*\0"])
+def test_tiff_is_rejected_before_pillow(header, monkeypatch):
+    def unexpected_open(*args, **kwargs):
+        pytest.fail("TIFF input reached the image parser")
+    monkeypatch.setattr(Image, "open", unexpected_open)
+    with pytest.raises(ImageValidationError) as err:
+        validate_image_bytes(header + bytes(64))
+    assert err.value.status_code == 415
+
+
 def test_integer_tiff_disguised_as_png_is_rejected_before_analysis():
     # Keep mode-I input outside the scanner even if a filename and MIME type claim PNG.
     raw = _encode(Image.new("I", (64, 64), 7), "TIFF")

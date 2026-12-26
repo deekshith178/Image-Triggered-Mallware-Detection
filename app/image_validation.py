@@ -56,6 +56,10 @@ def validate_image_bytes(contents: bytes) -> Image.Image:
     """Return a fully decoded PIL image, or raise ImageValidationError (400/413/415)."""
     if not contents:
         raise ImageValidationError(400, "Uploaded file is empty.")
+    # Reject TIFF and BigTIFF signatures in either byte order before
+    # invoking an image parser, even when a client supplies a supported MIME type.
+    if contents.startswith((b"II", b"MM")) and contents[2:4] in (b"*\0", b"\0*", b"+\0", b"\0+"):
+        raise ImageValidationError(415, "Unsupported image format 'TIFF'. Supported: PNG, JPEG, BMP, PGM/PPM.")
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
