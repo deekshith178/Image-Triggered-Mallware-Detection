@@ -228,13 +228,19 @@ def test_dashboard_meter_for_a_decided_jpeg():
         cleanView: V.decisionView({verdict: "CLEAN", decision: {...dec(), band_decides_stego: false, jpeg_rule: {applied: true},
           validation: {val_in_sample: {n_clean: 2703, n_stego: 8109, stego_miss_rate: 0.0638}}}}),
         scope: V.decisiveView({verdict: "UNCERTAIN", confidence: 0.2, branch_results: {jpeg_dl: j},
+          report_only_models: {jpeg_dctr: {available: true, score: 0.4, threshold: 0.53, quality_in_training_range: true, jpeg_quality: 75}},
+          decision: {rule: "abstain", reasons: [], thresholds: {}, jpeg_rule: {enabled: true, applied: false}}}),
+        unsupported: V.decisiveView({verdict: "UNCERTAIN", confidence: 0.2, branch_results: {jpeg_dl: j},
           report_only_models: {jpeg_dctr: {available: true, score: 0.4, threshold: 0.53, quality_in_training_range: false, jpeg_quality: 90}},
           decision: {rule: "abstain", reasons: [], thresholds: {}, jpeg_rule: {enabled: true, applied: false}}}),
       };
     """)
     assert out["stego"]["kind"] == "jpeg" and out["stego"]["value"] == 0.97 and out["stego"]["above"] is True
     assert "decided the result" in out["stego"]["note"]
-    assert "outside the scope" in out["scope"]["note"]
+    assert out["scope"]["meter"] is True and "outside the scope" in out["scope"]["note"]
+    assert out["unsupported"]["meter"] is False
+    assert out["unsupported"]["title"] == "JPEG review required"
+    assert "outside the training range" in out["unsupported"]["note"]
     assert out["cleanOnly"]["threshold"] == 0.2 and "no stego below" in out["cleanOnly"]["markText"]
     assert "held for review" in out["cleanOnly"]["note"]
     assert "6.38%" in out["cleanView"]["validated"] and "high JPEG score" in out["cleanView"]["band"]

@@ -78,6 +78,7 @@ jobs:
           cache-dependency-path: |
             requirements-lock.txt
             requirements-firebase.txt
+            requirements-dataset.txt
 
       # Node runs the dashboard's pure-JS unit tests and `node --check` syntax checks.
       # The frontend has no build step (static files served by FastAPI).
@@ -95,10 +96,10 @@ jobs:
           # Exercise encrypted Gmail storage and Firebase boundaries without live credentials.
           python -m pip install -c requirements-lock.txt -r requirements-firebase.txt
           python -c "import firebase_admin.firestore, cryptography.fernet"
-          # Notebook collection needs JPEG bindings, but the inference image does not.
-          python -m pip install -c requirements-lock.txt "$(grep '^jpeglib==' requirements-dataset.txt | cut -d ' ' -f1)"
+          # Only tests use the full dataset toolchain. The runtime image stays unchanged.
+          python -m pip install -c requirements-lock.txt -r requirements-dataset.txt
           python -m pip check
-          python -c "import jpeglib"
+          python -c "import conseal, jpeglib, numba, llvmlite"
 
       - name: Test durable jobs and shared limits with disposable services
         env:
@@ -113,7 +114,12 @@ jobs:
         run: python -m compileall -q app data tools tests evaluate.py evaluate_robustness.py reports/generate_final_report.py
 
       - name: Run test suite
-        run: python -m pytest -p no:cacheprovider --junitxml=pytest-results.xml
+        env:
+          OMP_NUM_THREADS: "2"
+          MKL_NUM_THREADS: "2"
+          OPENBLAS_NUM_THREADS: "1"
+          STEGOSHIELD_WORKERS: "0"
+        run: python -m pytest -v -p no:cacheprovider -o faulthandler_timeout=180 --durations=15 --junitxml=pytest-results.xml
 
       - name: Repository hygiene (no data, weights, .env files or credentials)
         if: always()

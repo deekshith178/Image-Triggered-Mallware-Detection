@@ -60,6 +60,14 @@ def test_validator_rejects_unsupported_formats(fmt, kw):
     assert e.value.status_code == 415 and "Unsupported image format" in e.value.detail
 
 
+def test_integer_tiff_disguised_as_png_is_rejected_before_analysis():
+    # Keep mode-I input outside the scanner even if a filename and MIME type claim PNG.
+    raw = _encode(Image.new("I", (64, 64), 7), "TIFF")
+    response = _post(raw, "image.png", "image/png")
+    assert response.status_code == 415
+    assert "Unsupported image format" in response.json()["detail"]
+
+
 @pytest.mark.parametrize("arr,mode", [
     (RNG.integers(0, 65535, (16, 16)).astype(np.uint16), "I;16"),
     (RNG.integers(0, 2, (16, 16)).astype(bool), "1"),

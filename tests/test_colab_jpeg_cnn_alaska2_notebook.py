@@ -128,7 +128,12 @@ def test_installer_verifies_and_writes_the_rule(trained, tmp_path):
     assert rule["scope"] == {"mode": "RGB", "quality": [75, 90, 95], "width": 512, "height": 512, "sampling": "1x1/1x1/1x1"}
     flags = [q for q in (75, 90, 95) if ns["RESULTS"][q]["may_flag"]]
     assert rule["stego_qualities"] == flags and rule["decides_stego"] == bool(flags)
-    assert policy.jpeg_stego_threshold is not None                            # the grayscale DCTR rule is kept
+    # Installing a colour CNN must preserve the shipped display-only DCTR policy.
+    original, problem = dp.load_policy(str(PROJECT_ROOT / "models" / "decision_policy.json"))
+    assert problem is None
+    assert policy.jpeg_stego_threshold == original.jpeg_stego_threshold
+    assert policy.jpeg_clean_threshold == original.jpeg_clean_threshold
+    assert policy.jpeg_decides_stego == original.jpeg_decides_stego
     assert (models / "decision_policy.before_jpeg_cnn.json").is_file()
     # installing again replaces the rule instead of adding a second one
     assert installer.main([str(models / "jpeg_cnn.pt"), "--models_dir", str(models), "--no_stego"]) == 0
