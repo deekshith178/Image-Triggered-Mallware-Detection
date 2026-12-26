@@ -20,10 +20,54 @@ env:
   TORCH_INDEX: https://download.pytorch.org/whl/cpu
 
 jobs:
+  firebase-isolation:
+    name: Firebase isolation and Firestore rules (emulators)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FIREBASE_CLI_DISABLE_USAGE: "true"
+      GCLOUD_PROJECT: demo-stegoshield
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install Firebase test dependencies
+        run: |
+          python -m pip install -c requirements-lock.txt -r requirements-firebase.txt httpx pydantic
+          python -m pip check
+      - name: Test isolated demo project
+        run: npx --yes firebase-tools@16.0.1 emulators:exec --only auth,firestore --project demo-stegoshield "python -m tools.check_firebase_isolation"
+
   tests:
     name: Backend + dashboard tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: stego_test
+          POSTGRES_PASSWORD: ${{ github.run_id }}-ci-${{ github.run_attempt }}
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d stego_test" --health-interval 5s
+          --health-timeout 3s --health-retries 15
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 3s --health-retries 15
     steps:
       - uses: actions/checkout@v4
 
@@ -31,7 +75,9 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: requirements-lock.txt
+          cache-dependency-path: |
+            requirements-lock.txt
+            requirements-firebase.txt
 
       # Node runs the dashboard's pure-JS unit tests and `node --check` syntax checks.
       # The frontend has no build step (static files served by FastAPI).
@@ -46,15 +92,32 @@ jobs:
           TORCHVISION=$(grep -E '^torchvision==' requirements-lock.txt)
           python -m pip install "$TORCH" "$TORCHVISION" --index-url "$TORCH_INDEX"
           python -m pip install -r requirements-lock.txt
+          # Exercise encrypted Gmail storage and Firebase boundaries without live credentials.
+          python -m pip install -c requirements-lock.txt -r requirements-firebase.txt
+          python -c "import firebase_admin.firestore, cryptography.fernet"
+          # Notebook collection needs JPEG bindings, but the inference image does not.
+          python -m pip install -c requirements-lock.txt "$(grep '^jpeglib==' requirements-dataset.txt | cut -d ' ' -f1)"
+          python -m pip check
+          python -c "import jpeglib"
 
-      - name: Repository hygiene (no data, weights, .env files or credentials)
-        run: python tools/check_repo_hygiene.py
+      - name: Test durable jobs and shared limits with disposable services
+        env:
+          STEGO_TEST_PG: postgresql://postgres:${{ github.run_id }}-ci-${{ github.run_attempt }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/stego_test
+          STEGO_TEST_REDIS: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}/0
+        run: python -m pytest -p no:cacheprovider tests/test_background_jobs.py::test_live_backend
+
+      - name: Check web share isolation and dashboard workflows
+        run: node --test tests/web_share.test.cjs tests/workspace.test.cjs tests/firebase_auth.test.cjs tests/personal.test.cjs
 
       - name: Compile all Python sources
         run: python -m compileall -q app data tools tests evaluate.py evaluate_robustness.py reports/generate_final_report.py
 
       - name: Run test suite
         run: python -m pytest -p no:cacheprovider --junitxml=pytest-results.xml
+
+      - name: Repository hygiene (no data, weights, .env files or credentials)
+        if: always()
+        run: python tools/check_repo_hygiene.py
 
       - name: Upload test results
         if: always()
@@ -75,6 +138,7 @@ jobs:
       # Audits the exact pins without installing them (no torch download).
       - run: python -m pip install pip-audit
       - run: pip-audit -r requirements-lock.txt --no-deps --disable-pip --progress-spinner off
+      - run: pip-audit -r requirements-firebase.txt --no-deps --disable-pip --progress-spinner off
 
   docker:
     name: Docker image build + liveness/readiness smoke test
@@ -88,7 +152,11 @@ jobs:
         run: docker build -t stegoshield:ci .
       - name: Run without a checkpoint (expect live but not ready)
         run: |
-          docker run -d --name stego -p 127.0.0.1:8000:8000 stegoshield:ci
+          token=$(python3 -c "import secrets; print(secrets.token_urlsafe(32))")
+          echo "::add-mask::$token"
+          echo "CI_SCAN_TOKEN=$token" >> "$GITHUB_ENV"
+          registry=$(printf %s "$token" | python3 -c 'import hashlib,json,sys; print(json.dumps({"ci":hashlib.sha256(sys.stdin.buffer.read()).hexdigest()}))')
+          docker run -d --name stego -e STEGOSHIELD_KEY_HASHES="$registry" -p 127.0.0.1:8000:8000 stegoshield:ci
           for i in $(seq 1 60); do
             curl -fsS http://127.0.0.1:8000/health && break
             sleep 2
@@ -102,8 +170,25 @@ jobs:
       - name: Analyse a generated PNG in the container
         run: |
           docker exec stego python -c "import io,urllib.request,numpy as np; from PIL import Image; b=io.BytesIO(); Image.fromarray(np.random.default_rng(0).integers(0,256,(256,256,3),dtype=np.uint8)).save(b,'PNG'); open('/tmp/x.png','wb').write(b.getvalue())"
-          docker cp stego:/tmp/x.png x.png
-          curl -fsS -F "file=@x.png;type=image/png" http://127.0.0.1:8000/analyze | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['verdict'], d['degraded']); assert d['degraded'] is True"
+          docker exec -i -e CI_SCAN_TOKEN stego python - <<'PY'
+          import httpx, os
+          url = "http://127.0.0.1:8000/analyze"
+          dashboard = httpx.get("http://127.0.0.1:8000/", headers={"Accept": "text/html"})
+          assert dashboard.status_code == 200 and 'id="loginForm"' in dashboard.text
+          assert "no-store" in dashboard.headers["cache-control"]
+          assert httpx.post(url).status_code == 401
+          with open("/tmp/x.png", "rb") as f:
+              response = httpx.post(url, files={"file": ("x.png", f, "image/png")},
+                                    auth=("ci", os.environ["CI_SCAN_TOKEN"]), timeout=60)
+          response.raise_for_status()
+          assert response.json()["degraded"] is True
+          for key in ("html_url", "json_url", "pdf_url"):
+              path = response.json()["report"][key]
+              assert path.startswith("/reports/")
+              link = "http://127.0.0.1:8000" + path
+              assert httpx.get(link).status_code == 401
+              assert httpx.get(link, auth=("ci", os.environ["CI_SCAN_TOKEN"])).status_code == 200
+          PY
       - name: Container logs
         if: always()
         run: docker logs stego || true

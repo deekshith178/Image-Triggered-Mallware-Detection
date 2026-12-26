@@ -1,4 +1,4 @@
-# Exact versions of the environment the test suite was verified with (2026-10-16:
+# Candidate pins updated 2026-12-26 for CI verification. Original baseline (2026-10-16:
 # Windows 11, CPython 3.13.1, CPU-only). Regenerate after an upgrade with:
 #   .venv/Scripts/python -m pip freeze --exclude pip --exclude setuptools > requirements-lock.txt
 # (then restore this header). requirements.txt keeps the loose ranges.
@@ -10,14 +10,14 @@
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.15.1
-certifi==2026.7.22
+certifi==2026.11.20
 click==8.5.0
 cloudpickle==3.1.2
 colorama==0.4.6
 contourpy==1.4.0
 cycler==0.12.1
 fastapi==0.141.1
-filelock==4.0.1
+filelock==4.7.0
 fonttools==4.65.0
 fsspec==2026.9.0
 h11==0.16.0
@@ -38,7 +38,7 @@ numpy==2.5.3
 opencv-python==5.0.0.93
 packaging==26.3
 pandas==3.0.6
-pillow==12.3.0
+pillow==13.0.0
 pluggy==1.6.0
 pydantic==2.13.5
 pydantic_core==2.46.5
@@ -63,3 +63,8 @@ tzdata==2026.4
 uvicorn==0.53.0
 watchfiles==1.2.0
 websockets==17.1
+
+# PostgreSQL and Redis background processing
+psycopg==3.2.10
+psycopg-binary==3.2.10
+redis==6.4.0

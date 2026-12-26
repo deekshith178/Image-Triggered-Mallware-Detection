@@ -5,7 +5,12 @@ attachment to `POST /analyze`, and alerts on STEGO DETECTED, UNCERTAIN or "could
 Windows notification, and optionally an ntfy push). CLEAN results stay quiet. Results (hashes and verdicts only)
 go to `logs/email_scan_results.jsonl`; already-checked messages are remembered, so nothing is checked twice.
 
+Create a dedicated scanner account with [the access guide](access.md) and restart the API.
+Enter the API password separately from the mailbox password in PowerShell 7.
+
 ```powershell
+$env:STEGOSHIELD_URL = "http://127.0.0.1:8000"
+$env:STEGOSHIELD_API_TOKEN = "scanner:" + (Read-Host "Scanner API password" -MaskInput)
 $env:STEGOSHIELD_MAIL_HOST = "imap.gmail.com"
 $env:STEGOSHIELD_MAIL_USER = "scan@example.com"
 $env:STEGOSHIELD_MAIL_PASSWORD = "<app password>"      # Gmail: https://myaccount.google.com/apppasswords
@@ -18,6 +23,14 @@ StegoShield must be running (default `http://127.0.0.1:8765`, or set `STEGOSHIEL
 every unread message in the folder is read, then marked read. The same safety notes as below apply (attachments are
 untrusted and held in memory only; do not expose `/analyze` to the internet). Tested with a fake mailbox and live
 against the API; not yet run against a real mailbox.
+
+Run the acceptance check from a local PowerShell window with the project model weights available:
+
+```powershell
+.venv\Scripts\python.exe tools\check_gmail_automation.py --gmail
+```
+
+The check prompts for a dedicated Gmail test address and an app password with hidden input. It creates one Gmail label and inserts a message with a synthetic PNG, a synthetic JPEG, and one non-image attachment. It starts a local inference API and captures the alert over HTTP. It checks two verdicts, one alert and zero repeat scans after marking the message unread again. The test label and message remain in the test account for inspection. Without `--gmail`, the same check uses an in-memory mailbox.
 
 ---
 
@@ -68,7 +81,7 @@ The workflow file is `automation/n8n/stegoshield_email_workflow.json` (generated
 5. **Import the workflow.** In n8n: Workflows > Import from file > `automation/n8n/stegoshield_email_workflow.json`.
 6. **Fill in three things:**
    - *Email trigger*: create an IMAP credential (step 3) and select it.
-   - *Check image*: leave `http://localhost:8765/analyze` unless StegoShield runs elsewhere.
+   - *Check image* needs an HTTP Basic credential for the scanner account. Set the URL to the API's actual port and use HTTPS outside loopback. Keep credentials in n8n's credential store.
    - *Send popup*: replace `CHANGE-ME-stegoshield-alerts` in the URL with your ntfy topic.
 7. **Test.** Click "Test workflow", email an image to the mailbox, and wait up to a minute. Then switch the workflow to
    **Active** so it keeps running.
@@ -94,8 +107,7 @@ link (`/reports/<id>.html`, valid for 60 minutes and reachable only on the compu
 - **Safety:** attachments are untrusted. The workflow only reads and forwards image bytes; it never opens or runs
   anything. Do not add steps that execute attachments or follow links from the email. If you add a step that calls
   `/disarm` to produce a cleaned copy, do not send that copy anywhere automatically.
-- **Do not expose `/analyze` to the internet.** It has no login. If n8n runs on another machine, put a reverse proxy
-  with authentication in front of StegoShield.
+- **Keep the API private.** Remote access requires a trusted TLS endpoint in addition to account authentication.
 - Mails are marked as read after they are processed, so each is checked once. Images in a mail that arrived while
   the computer was off are checked when it is back on.
 
@@ -104,3 +116,9 @@ link (`/reports/<id>.html`, valid for 60 minutes and reachable only on the compu
 Replace the *Send popup* node: Telegram, Slack, Pushover or Discord all have n8n nodes and take the same fields
 (`title`, `message`, `priority`). For a Windows toast on the same PC, use an *Execute Command* node that calls a
 PowerShell notification script.
+
+## Optional dashboard control
+
+For the local watcher in automation/stego_mail_watcher.py, set STEGOSHIELD_MAIL_OPERATOR on the API to the dedicated local username. Set STEGO_DASHBOARD_CONTROL=true and STEGO_API_URL=http://127.0.0.1:8000 on the watcher for the local review server. Use the same operator identity. The default watcher URL uses port 8765.
+
+Under Account the operator can pause or resume polling and see the last control check. Pausing takes effect before the next cycle. It does not interrupt an active cycle. The pause flag persists in mail.paused while the log directory is retained. Only the last check time resets on API restart. Resume permits polling by an already running watcher. It cannot start a stopped process. These controls do not govern n8n or tools/email_scanner.py. Leave this disabled with Firebase. Test with a dedicated mailbox and dry run before enabling delivery.

@@ -320,3 +320,8 @@ This is a legitimate and common thing to say in an academic report and reads as 
 
 
 
+
+## 2026-12-26 - Release follow-up
+- [x] Add Firebase accounts, personal history, Gmail polling, and release checks.
+- [ ] Run the Linux CI suite, Firebase emulator tests, and container smoke test on this revision.
+- [ ] Validate the deployed rules and account isolation before public use. Keep JPEG review-only until independent validation.

@@ -139,3 +139,11 @@ The installer:
   ALASKA2 has no 4:2:0 stego to train or test on.
 - DCTR and CNN scores are computed in float32. Thread count and hardware move a score
   slightly, so a score within about 0.01 of a line can fall on either side.
+
+## Original phone JPEG evaluation
+
+`tools/evaluate_phone_jpegs.py` evaluates the deployed policy using original JPEG bytes through the analysis endpoint. Prepare a CSV with columns `path,label,device,source_id`. Paths are relative to the CSV, labels are `clean` or `stego`, and related versions of one photo share a source ID. Keep phone/device provenance and hold out source photos for the final test. Obtain clean and stego labels from known generation or provenance records.
+
+Run `python tools/evaluate_phone_jpegs.py manifest.csv --out reports/phone_jpeg_eval.json`.
+
+The JSON reports verdicts, errors, sampling, quality and dimensions, false STEGO, false CLEAN, detection rate and decisive coverage, grouped by device and sampling. Duplicate image bytes are rejected. It provides a local evaluation path while Linux CI is deferred. Representative phone data and a validated model are still required to expand the supported scope.

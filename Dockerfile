@@ -25,7 +25,10 @@ RUN pip install torch==${TORCH_VERSION} torchvision==${TORCHVISION_VERSION} \
         --index-url https://download.pytorch.org/whl/cpu
 
 COPY requirements.txt requirements-lock.txt ./
-RUN pip install -r requirements-lock.txt
+RUN pip install -r requirements-lock.txt && pip check
+COPY requirements-firebase.txt ./
+ARG WITH_FIREBASE=0
+RUN if [ "$WITH_FIREBASE" = "1" ]; then pip install -c requirements-lock.txt -r requirements-firebase.txt && pip check; else test "$WITH_FIREBASE" = "0"; fi
 
 # Unprivileged runtime user; it owns only the directories the app writes to.
 RUN useradd --create-home --uid 10001 stegoshield \
@@ -33,7 +36,9 @@ RUN useradd --create-home --uid 10001 stegoshield \
     && chown -R stegoshield:stegoshield /app/logs /app/app/explain/output
 
 COPY app/ ./app/
-RUN chown -R stegoshield:stegoshield /app/app/explain/output
+RUN test -f app/main.py && test -f app/jobs.sql && test -f app/static/index.html && test -f app/static/dashboard.js \
+    && test -f app/static/icons/icon-192.png \
+    && chown -R stegoshield:stegoshield /app/app/explain/output
 
 USER stegoshield
 EXPOSE 8000

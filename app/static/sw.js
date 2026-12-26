@@ -1,12 +1,14 @@
 /* StegoShield Service Worker - PWA & Web Share Target Handler */
-const CACHE_NAME = 'stegoshield-shell-v24';
+const CACHE_NAME = 'stegoshield-shell-v35';
 const SHARED_CACHE = 'stegoshield-shared-v1';
 
 const PRECACHE_ASSETS = [
-  '/',
-  '/static/dashboard.css?v=24',
-  '/static/analysis-view.js?v=24',
-  '/static/dashboard.js?v=24',
+
+  '/static/dashboard.css?v=35',
+  '/static/analysis-view.js?v=35',
+  '/static/workspace.js?v=35',
+  '/static/personal.js?v=35',
+  '/static/dashboard.js?v=35',
   '/static/manifest.webmanifest',
   '/static/icons/icon.svg',
   '/static/icons/icon-192.png',
@@ -32,7 +34,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME && key !== SHARED_CACHE) {
+          if (key.startsWith("stegoshield-shell-") && key !== CACHE_NAME) {
             return caches.delete(key);
           }
         })
@@ -45,25 +47,31 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
   // 1. Web Share Target Interception: mobile native share sheet post
-  if (event.request.method === 'POST' && url.pathname === '/share-target') {
+  if (event.request.method === 'POST' && url.origin === self.location.origin && url.pathname === '/share-target') {
     event.respondWith((async () => {
+      const home = new URL("/", self.location.origin);
+      home.searchParams.set("shared", "invalid");
       try {
         const formData = await event.request.formData();
-        const file = formData.get('file');
-        if (file && file.size > 0) {
+        const files = formData.getAll("file");
+        const file = files[0];
+        if (files.length === 1 && file instanceof File && file.size > 0 &&
+            file.size <= 20 * 1024 * 1024 && /[.](png|jpe?g|bmp)$/i.test(file.name)) {
+          const key = crypto.randomUUID();
           const cache = await caches.open(SHARED_CACHE);
-          const response = new Response(file, {
+          await cache.put("/shared-image/" + key, new Response(file, {
             headers: {
-              'Content-Type': file.type || 'image/png',
-              'X-File-Name': encodeURIComponent(file.name || 'shared_image.png')
+              "Content-Type": file.type || "application/octet-stream",
+              "X-File-Name": encodeURIComponent(file.name),
+              "X-Shared-At": String(Date.now())
             }
-          });
-          await cache.put('/shared-image', response);
+          }));
+          home.searchParams.set("shared", key);
         }
-      } catch (err) {
-        console.warn('Share target extraction error:', err);
+      } catch {
+        // The landing page explains how to choose a file manually.
       }
-      return Response.redirect('/?shared=true', 303);
+      return Response.redirect(home.href, 303);
     })());
     return;
   }
@@ -80,7 +88,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Stale-while-revalidate for static assets & dashboard shell
+  // Never cache authenticated pages, API data or documentation.
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin ||
+      !url.pathname.startsWith('/static/') || url.pathname === '/static/index.html') return;
+
+  // 3. Stale-while-revalidate for public static assets
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       const fetchPromise = fetch(event.request).then((networkResponse) => {

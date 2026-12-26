@@ -45,6 +45,19 @@ def run_view(script: str):
 
 
 @needs_node
+def test_unsupported_jpeg_has_no_threshold_meter():
+    outcome, evidence = run_view("""
+      const data = {verdict: "UNCERTAIN", confidence: 0.2, decision: {},
+        branch_results: {jpeg_dl: {applicable:true}},
+        report_only_models: {jpeg_dctr: {available:true, score:0.99, threshold:0.5,
+          jpeg_quality:95, quality_in_training_range:false}}};
+      return [V.verdictView(data), V.decisiveView(data)];
+    """)
+    assert "JPEG review required" in outcome["summary"]
+    assert evidence["meter"] is False and "outside" in evidence["note"]
+
+
+@needs_node
 def test_outcome_labels_for_each_verdict():
     out = run_view("""
       const base = {confidence: 0.4, branch_results: {}};
@@ -147,14 +160,14 @@ def test_detector_summary_never_invents_a_score():
 
 @needs_node
 def test_scripts_parse():
-    for name in ("analysis-view.js", "dashboard.js", "sw.js"):
+    for name in ("analysis-view.js", "dashboard.js", "workspace.js", "sw.js"):
         res = subprocess.run([NODE, "--check", os.path.join(STATIC, name)],
                              capture_output=True, text=True, timeout=30)
         assert res.returncode == 0, f"{name}: {res.stderr}"
 
 
 def test_every_element_the_dashboard_uses_exists():
-    html, js = read("index.html"), read("dashboard.js")
+    html, js = read("index.html"), read("dashboard.js") + read("workspace.js")
     ids = set(re.findall(r'\bid="([^"]+)"', html))
     used = set(re.findall(r'\$\("([A-Za-z0-9_-]+)"\)', js))
     assert used - ids == set()
@@ -189,7 +202,7 @@ def test_scripts_load_in_order_and_are_precached():
 
 
 def test_server_data_is_never_written_as_html():
-    js = read("dashboard.js") + read("analysis-view.js")
+    js = read("dashboard.js") + read("analysis-view.js") + read("workspace.js")
     assert "innerHTML" not in js and "insertAdjacentHTML" not in js and "document.write" not in js
 
 
@@ -241,7 +254,7 @@ def test_movable_tile_markup_and_styles():
     assert "touch-action:none" in css  # dragging on touch screens must not scroll the page
     for event in ("pointerdown", "pointermove", "pointerup", "pointercancel", "keydown"):
         assert f'"{event}"' in js
-    assert 'fetch("/explain/tile"' in js
+    assert 'api("/explain/tile"' in js
 
 
 def test_detector_results_are_laid_out_horizontally():
@@ -283,7 +296,7 @@ def test_region_map_is_an_optional_separate_panel():
         assert f'id="{element}"' in html, element
     assert ".regions-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))" in css
     # Requested only on demand, never as part of the analysis request.
-    assert 'fetch("/localize"' in js
+    assert 'api("/localize"' in js
     assert js.index('$("regionsBtn").addEventListener("click", mapRegions)') > 0
     assert "/localize" not in js[js.index("function postImage"):js.index("async function runAnalysis")]
 
@@ -337,3 +350,29 @@ def test_result_card_leads_with_verdict_banner_and_decisive_meter():
     # Verdict colour is never the only signal: icon and words travel with it.
     assert '#outputCard[data-outcome="STEGO_DETECTED"] .verdict-banner' in css
     assert "@media(prefers-reduced-motion:reduce){.meter-fill{transition:none}}" in css
+
+
+@needs_node
+def test_recent_scans_limit_and_minimize_retained_data():
+    count, first, last, invalid = run_view("""
+      let rows = [];
+      for (let i=0; i<22; i++) {
+        const data = {verdict:"UNCERTAIN", secret:"private", report:{
+          html_url:"/reports/req_1234567890123_" + String(i).padStart(12,"0") + ".html",
+          json_url:"https://example.org/private", expires_at_utc:"2020-01-01T00:00:00Z"}};
+        rows = V.rememberScan(rows,data,i+".png",123);
+        rows = V.rememberScan(rows,data,i+".png",123);
+      }
+      return [rows.length,rows[0],rows[19].filename,V.rememberScan([],{},'x',0)];
+    """)
+    assert count == 20 and last == "2.png" and invalid == []
+    assert first["filename"] == "21.png" and first["json"] is None
+    assert first["expires"] == 1577836800000 and "secret" not in first
+
+
+@needs_node
+def test_auth_errors_have_recovery_guidance():
+    invalid, limited = run_view("""
+      return [V.errorMessage(401, {detail:"Unauthorized"}), V.errorMessage(429)];
+    """)
+    assert "Sign in again" in invalid and "Wait" in limited

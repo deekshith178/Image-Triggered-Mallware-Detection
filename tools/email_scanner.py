@@ -29,6 +29,7 @@ import argparse
 import email
 import hashlib
 import imaplib
+import ssl
 import json
 import os
 import subprocess
@@ -87,8 +88,15 @@ def analyse(client: httpx.Client, base_url: str, name: str, data: bytes) -> dict
     """One /analyze call. Never raises: a failure comes back as verdict ERROR with a short reason."""
     if not data:
         return {"verdict": "ERROR", "error": "image is larger than 20 MB"}
+    token = os.environ.get("STEGOSHIELD_API_TOKEN", "")
+    headers = {}
+    if token:
+        url = httpx.URL(base_url)
+        if url.scheme != "https" and url.host not in ("127.0.0.1", "::1", "localhost"):
+            return {"verdict": "ERROR", "error": "API token requires HTTPS outside loopback"}
+        headers["Authorization"] = "Bearer " + token
     try:
-        reply = client.post(f"{base_url}/analyze", files={"file": (Path(name).name or "image", data)}, timeout=120)
+        reply = client.post(f"{base_url}/analyze", headers=headers, files={"file": (Path(name).name or "image", data)}, timeout=120)
     except httpx.HTTPError as exc:
         return {"verdict": "ERROR", "error": f"could not reach StegoShield: {type(exc).__name__}"}
     try:
@@ -124,20 +132,24 @@ def describe(result: dict, sender: str, subject: str, name: str) -> tuple[str, s
 def notify(title: str, message: str, priority: int, ntfy_url: str | None, client: httpx.Client) -> None:
     print(f"\n*** {title} ***\n{message}\n", flush=True)
     if sys.platform == "win32":
-        # Balloon notification with built-in .NET classes; text is passed as arguments, never put into code.
+        # Pass untrusted mail text as data without adding it to the PowerShell command line.
         script = ("Add-Type -AssemblyName System.Windows.Forms,System.Drawing;"
                   "$n=New-Object System.Windows.Forms.NotifyIcon;$n.Icon=[System.Drawing.SystemIcons]::Warning;"
-                  "$n.Visible=$true;$n.ShowBalloonTip(10000,$args[0],$args[1],[System.Windows.Forms.ToolTipIcon]::Warning);"
+                  "$n.Visible=$true;$n.ShowBalloonTip(10000,$env:STEGOSHIELD_ALERT_TITLE,$env:STEGOSHIELD_ALERT_MESSAGE,"
+                  "[System.Windows.Forms.ToolTipIcon]::Warning);"
                   "Start-Sleep -Seconds 11;$n.Dispose()")
         try:
-            subprocess.Popen(["powershell", "-NoProfile", "-Command", script, title, message.replace("\n", " | ")],
+            env = {**os.environ, "STEGOSHIELD_ALERT_TITLE": title,
+                   "STEGOSHIELD_ALERT_MESSAGE": message.replace("\n", " | ")}
+            subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                             env=env, creationflags=subprocess.CREATE_NO_WINDOW,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:
             pass
     if ntfy_url:
         try:
             client.post(ntfy_url, content=message.encode("utf-8"),
-                        headers={"Title": title, "Priority": str(priority)}, timeout=15)
+                        headers={"Title": title, "Priority": str(priority)}, timeout=15).raise_for_status()
         except httpx.HTTPError as exc:
             print(f"ntfy failed: {type(exc).__name__}", file=sys.stderr)
 
@@ -175,6 +187,8 @@ def scan_once(imap, client: httpx.Client, base_url: str, ntfy_url: str | None = 
         msg = email.message_from_bytes(fetched[0][1], policy=policy.default)
         key = str(msg.get("Message-ID") or hashlib.sha256(fetched[0][1]).hexdigest())
         if key in state:
+            if dry_run:
+                continue
             imap.store(num, "+FLAGS", "\\Seen")
             continue
         sender, subject = str(msg.get("From", "unknown")), str(msg.get("Subject", ""))
@@ -202,7 +216,7 @@ def scan_once(imap, client: httpx.Client, base_url: str, ntfy_url: str | None = 
 
 
 def connect(host: str, user: str, password: str, folder: str):
-    imap = imaplib.IMAP4_SSL(host)
+    imap = imaplib.IMAP4_SSL(host, ssl_context=ssl.create_default_context(), timeout=30)
     imap.login(user, password)
     status, _ = imap.select(folder)
     if status != "OK":
@@ -221,14 +235,23 @@ def main(argv=None) -> int:
 
     env = os.environ
     missing = [k for k in ("STEGOSHIELD_MAIL_HOST", "STEGOSHIELD_MAIL_USER", "STEGOSHIELD_MAIL_PASSWORD") if not env.get(k)]
+    if not args.dry_run and not env.get("STEGOSHIELD_API_TOKEN"):
+        missing.append("STEGOSHIELD_API_TOKEN")
     if missing:
         print("Set these environment variables first: " + ", ".join(missing), file=sys.stderr)
         return 2
     base_url = env.get("STEGOSHIELD_URL", "http://127.0.0.1:8765").rstrip("/")
     ntfy_url = env.get("STEGOSHIELD_NTFY_URL") or None
+    url = httpx.URL(base_url)
+    if not args.dry_run and url.scheme != "https" and url.host not in ("127.0.0.1", "::1", "localhost"):
+        print("Use HTTPS for the remote scanner API.", file=sys.stderr)
+        return 2
     with httpx.Client() as client:
         try:
             client.get(f"{base_url}/health", timeout=10).raise_for_status()
+            if not args.dry_run:
+                client.get(f"{base_url}/auth/me", timeout=10, headers={
+                    "Authorization": "Bearer " + env["STEGOSHIELD_API_TOKEN"]}).raise_for_status()
         except httpx.HTTPError as exc:
             print(f"StegoShield is not answering at {base_url} ({type(exc).__name__}). Start it first.", file=sys.stderr)
             return 3

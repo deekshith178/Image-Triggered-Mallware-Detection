@@ -41,6 +41,9 @@ data/processed/
 *.parquet
 
 # Logs and outputs
+~$*.docx
+/.audit_tmp_*/
+/.runtime_tmp_*/
 logs/
 *.log
 outputs/
@@ -97,3 +100,20 @@ portfolio/
 
 # Training outputs downloaded from Kaggle / Colab (checked and installed with tools/install_jpeg_cnn.py)
 downloads/
+final_report_1/
+/final report 1/C4_Major_Project_Report.pdf
+
+# Mail watcher: local settings (App Password) and runtime output
+automation/watcher.env
+automation/data/
+
+# Never commit Firebase service credentials or local emulator data.
+**/*firebase-adminsdk*.json
+**/firebase-admin.json
+**/service-account*.json
+**/client_secret*.json
+**/private.sqlite3*
+**/private.key
+.firebase/
+firebase-debug*.log
+firestore-debug*.log

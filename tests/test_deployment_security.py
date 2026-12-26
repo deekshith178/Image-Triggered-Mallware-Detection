@@ -308,12 +308,20 @@ def test_trained_checkpoint_loads_with_restricted_unpickling():
 # --- Environment-driven configuration (fresh interpreter) ----------------------------------
 
 def test_environment_configuration_takes_effect(tmp_path):
-    """CORS origins, upload limit and model path are read from the environment at start-up."""
+    """An inference-only startup reads CORS, upload limit and model path from the environment."""
     script = textwrap.dedent("""
         import json
+        import sys
+
+        # Model the Docker image's missing training dataset package.
+        sys.modules["data"] = None
         from fastapi.testclient import TestClient
         import app.main as main
-        c = TestClient(main.app)
+        import secrets
+        from app.access import Access, digest
+        secret = secrets.token_urlsafe(32)
+        main.app.state.access = Access({"fixture": digest(secret)})
+        c = TestClient(main.app, base_url="https://testserver", headers={"Authorization": "Bearer fixture:" + secret})
         allowed = c.get("/health", headers={"Origin": "http://allowed.example"})
         other = c.get("/health", headers={"Origin": "http://other.example"})
         pre = c.options("/analyze", headers={"Origin": "http://allowed.example",
@@ -321,6 +329,8 @@ def test_environment_configuration_takes_effect(tmp_path):
         big = c.post("/analyze", files={"file": ("a.png", b"x" * (1024 * 1024 + 10), "image/png")})
         ready = c.get("/ready")
         print(json.dumps({
+            "training_loaded": any(name in sys.modules for name in (
+                "app.spatial_dl.train", "app.jpeg_dl.train")),
             "allowed": allowed.headers.get("access-control-allow-origin"),
             "credentials": allowed.headers.get("access-control-allow-credentials"),
             "other": other.headers.get("access-control-allow-origin"),
@@ -339,6 +349,7 @@ def test_environment_configuration_takes_effect(tmp_path):
                           capture_output=True, text=True, timeout=300)
     assert proc.returncode == 0, proc.stderr[-2000:]
     out = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert out["training_loaded"] is False
     assert out["allowed"] == "http://allowed.example"
     assert out["credentials"] is None
     assert out["other"] is None

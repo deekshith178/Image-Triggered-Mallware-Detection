@@ -45,10 +45,16 @@ def committable_files(root: str) -> list[str]:
 def path_problems(rel: str) -> list[str]:
     norm = rel.replace("\\", "/")
     lower = norm.lower()
-    name = os.path.basename(norm)
+    name = os.path.basename(lower)
     problems = []
-    if lower.startswith(FORBIDDEN_PREFIXES):
+    if lower.startswith(FORBIDDEN_PREFIXES + (".audit_tmp_", ".runtime_tmp_", "jpeg dataset/",
+                                            "downloads/", ".firebase/")):
         problems.append(f"{rel}: data/runtime output must not be committed")
+    if (name in {"private.key", "firebase-admin.json", "watcher.env"}
+            or name.startswith("private.sqlite3")
+            or (name.endswith(".json") and ("firebase-adminsdk" in name
+                or name.startswith(("client_secret", "service-account"))))):
+        problems.append(f"{rel}: private credentials or account storage must not be committed")
     if lower.endswith(WEIGHT_AND_ARCHIVE_SUFFIXES):
         problems.append(f"{rel}: model weights / archives must not be committed")
     if (name == ".env" or name.startswith(".env.")) and name != ".env.example":

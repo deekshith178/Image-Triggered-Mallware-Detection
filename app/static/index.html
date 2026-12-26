@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -15,9 +15,11 @@
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
   <title>AI-Powered Image-Triggered Malware Detection</title>
   <script>try{var t=localStorage.getItem("stegoshield-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
-  <link rel="stylesheet" href="/static/dashboard.css?v=24">
-  <script src="/static/analysis-view.js?v=24" defer></script>
-  <script src="/static/dashboard.js?v=24" defer></script>
+  <link rel="stylesheet" href="/static/dashboard.css?v=35">
+  <script src="/static/analysis-view.js?v=35" defer></script>
+  <script src="/static/workspace.js?v=35" defer></script>
+  <script src="/static/personal.js?v=37" defer></script>
+  <script src="/static/dashboard.js?v=35" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#workspace">Skip to analysis</a>
@@ -41,39 +43,121 @@
 </defs></svg>
 <header class="app-header">
   <div class="header-inner">
-    <a class="brand" href="/" aria-label="AI-Powered Image-Triggered Malware Detection home"><span class="brand-mark"><svg class="icon"><use href="#shield"/></svg></span><span>AI-Powered Image-Triggered Malware Detection</span></a>
+    <a class="brand" href="/" aria-label="StegoShield home"><span class="brand-mark"><svg viewBox="0 0 32 36" aria-hidden="true"><path fill="currentColor" d="M16 1 30 6v10c0 8-5 14-14 19C7 30 2 24 2 16V6zm0 5L7 9v7c0 6 3 10 9 14 6-4 9-8 9-14V9z" fill-rule="evenodd"/><path fill="currentColor" d="M11 12h5v5h-5zm5 5h5v5h-5z"/></svg></span><span>StegoShield</span></a>
     <nav class="header-nav" aria-label="Main">
-      <a class="nav-link active" href="#workspace" aria-current="page">Image Analysis</a>
-      <a class="nav-link" href="/docs" target="_blank" rel="noopener">API Docs<span class="external" aria-hidden="true">↗</span></a>
+      <button class="nav-link guide-link" type="button" id="guideBtn"><svg class="icon"><use href="#book"/></svg>How it works</button>
       <button id="installAppBtn" class="nav-link install-btn" type="button" style="display:none">Install app</button>
       <button id="topbarInstallBtn" class="nav-link install-btn" type="button" style="display:none">Install app</button>
       <button id="themeToggle" class="icon-button theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false"><svg class="icon"><use href="#moon"/></svg></button>
+      <button type="button" id="accountBtn" class="account-btn"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg><span id="accountLabel">Sign in</span></button>
     </nav>
   </div>
 </header>
 <main>
       <noscript><p class="notice service-notice">Enable JavaScript to upload an image and view analysis results in this workspace.</p></noscript>
       <section class="intro" aria-labelledby="pageTitle">
-        <h1 id="pageTitle">Detect hidden data in images.</h1>
-        <p>Detect steganographic content and inspect recovered payloads using static analysis.</p>
+        <canvas id="terrain" aria-hidden="true"></canvas>
+        <div class="hero-copy">
+          <div class="eyebrow"><i id="engineDot"></i><span id="engineText">Checking engine</span></div>
+          <h1 id="pageTitle">Image scanner</h1>
+          <p>Check an image for hidden data and suspicious scripts.</p>
+        </div>
       </section>
-      <div id="serviceNotice" class="notice service-notice" role="status" hidden></div>
+      <div id="serviceNotice" class="notice service-notice" hidden><span role="status" id="serviceMessage"></span> <button class="secondary-button" id="reconnect" type="button" hidden>Retry connection</button></div>
+      <nav class="work-tabs" aria-label="Scanner tools">
+        <button data-view="overview" id="overviewTab" hidden>Overview</button>
+        <button data-view="workspace" aria-pressed="true">Scanner</button>
+        <button data-view="batch" aria-pressed="false">Batch scan</button>
+        <button data-view="compare" aria-pressed="false">Compare</button>
+        <button data-view="history" aria-pressed="false">History</button>
+        <button data-view="inbox" id="inboxTab" hidden>Gmail</button>
+      </nav>
+      <section class="tool-pane panel" id="overview" hidden>
+        <div class="tool-row"><div id="portrait" aria-hidden="true"></div><h2 id="greeting">Your activity</h2>
+          <button class="primary-button fit" id="newScan">New scan</button></div>
+        <p id="overviewNote" role="status">Loading your scans…</p>
+        <div class="summary-grid" id="totals"></div>
+        <div class="activity-grid">
+          <section><h3>Last 7 days</h3><div id="weekChart"></div><small>Scans by day · local time</small></section>
+          <section><div class="tool-row"><h3>Recent scans</h3><button class="text-button" id="allScans">View history</button></div>
+            <ol id="latest"></ol></section>
+        </div>
+      </section>
+      <section class="tool-pane panel" id="inbox" hidden>
+        <div class="tool-row"><h2>Gmail automation</h2><button id="gmailRefresh" class="text-button">Refresh</button></div>
+        <p>Connect your signed-in email to scan new inbox attachments every two minutes while this server runs. Signing out leaves monitoring on. Pause or disconnect here to stop it.</p>
+        <p>Google grants read-only mailbox access. StegoShield checks named PNG, JPEG and BMP attachments, without sending mail or marking messages read. Results appear here and in History.</p>
+        <div id="gmailStatus" role="status"></div>
+        <p id="gmailProgress" hidden></p>
+        <div class="tool-row mail-actions">
+          <button id="gmailCheck" class="primary-button fit" hidden>Check now</button>
+          <button id="gmailConnect" class="primary-button fit" hidden>Connect Gmail</button>
+          <button id="gmailPause" class="secondary-button" hidden>Pause</button>
+          <button id="gmailDisconnect" class="text-button" hidden>Disconnect</button>
+        </div>
+        <h3>Attachment activity</h3><p id="gmailNote"></p><ul class="scan-list" id="gmailRows"></ul>
+      </section>
+      <section class="tool-pane panel" id="batch" hidden>
+        <h2>Batch scan</h2>
+        <p>Choose up to 10 images, 20 MB each and 80 MB total. Files are scanned one at a time.</p>
+        <input type="file" multiple hidden id="batchFiles" accept=".png,.jpg,.jpeg,.bmp">
+        <div class="tool-row"><button class="secondary-button" id="pickBatch">Choose images</button>
+          <button class="primary-button fit" disabled id="startBatch">Scan batch</button>
+          <button class="text-button" id="stopBatch" hidden>Stop batch</button>
+          <button class="text-button" id="clearBatch" hidden>Clear</button></div>
+        <progress id="batchProgress" hidden aria-label="Files processed"></progress>
+        <p role="status" id="batchStatus"></p><ul class="scan-list" id="batchRows"></ul>
+      </section>
+      <section class="tool-pane panel" id="compare" hidden>
+        <h2>Image comparison</h2><p>Compare decoded pixels locally. Neither image is uploaded. Pixel changes alone cannot identify hidden data.</p>
+        <div class="pair-grid">
+          <div><input id="leftFile" hidden type="file" accept=".png,.jpg,.jpeg,.bmp"><button class="secondary-button" id="chooseLeft">Choose original</button><figure><img hidden id="leftImage" alt="Original"><figcaption id="leftName">Original image</figcaption></figure></div>
+          <div><input id="rightFile" hidden type="file" accept=".png,.jpg,.jpeg,.bmp"><button class="secondary-button" id="chooseRight">Choose comparison</button><figure><img hidden id="rightImage" alt="Comparison"><figcaption id="rightName">Comparison image</figcaption></figure></div>
+        </div>
+        <div class="tool-row"><button class="text-button" id="clearPair">Clear images</button></div>
+        <p id="compareStatus" role="status"></p>
+        <figure id="diffPanel" hidden><canvas id="diff" aria-label="Pixel difference map"></canvas><figcaption>Changed pixels appear in lime. Unchanged pixels appear dark.</figcaption></figure>
+      </section>
+      <section class="tool-pane panel" id="history" hidden>
+        <div class="tool-row"><h2>Scan history</h2><button id="refreshHistory" class="text-button">Refresh</button></div>
+        <p id="historyScope"></p>
+        <div id="historyTools" hidden>
+          <div class="summary-grid" id="historyStats"></div>
+          <div id="distribution" aria-hidden="true"></div>
+          <div class="tool-row"><input id="findScan" type="search" aria-label="Search scan history" placeholder="Search filename, date or scan ID">
+          <select id="filterScan" aria-label="Filter verdict"><option value="">All results</option><option value="CLEAN">No detection</option><option value="STEGO_DETECTED">Flagged</option><option value="UNCERTAIN">Review</option></select></div>
+        </div>
+        <p id="historyStatus" role="status"></p><ul class="scan-list" id="historyRows"></ul>
+      </section>
       <section id="workspace" class="workspace" aria-labelledby="workspaceTitle">
         <h2 id="workspaceTitle" class="sr-only">Analysis workspace</h2><span class="sr-only" id="sessionState" role="status">Ready when you are</span>
         <div class="analysis-grid">
           <section class="panel input-panel" aria-labelledby="inputTitle">
-            <h3 id="inputTitle" class="sr-only">Image input</h3>
+            <div class="card-top"><h3 id="inputTitle"><svg class="icon"><use href="#image"/></svg>Source image</h3><span class="tiny-meta">20 MB max</span></div>
             <div class="input-body">
               <input type="file" id="fileInput" aria-label="Choose an image to analyze" accept=".png,.jpg,.jpeg,.bmp,image/png,image/jpeg,image/bmp" hidden>
-              <button class="dropzone" id="dropzone" aria-describedby="uploadHint"><span class="upload-art"><svg class="icon"><use href="#upload"/></svg></span><strong>Drop an image here</strong><span>or <span class="browse-label">browse files</span></span><span class="file-types" id="uploadHint">PNG, BMP or JPEG · up to 20 MB</span></button>
+              <button type="button" class="dropzone" id="dropzone" aria-describedby="uploadHint">
+                <svg class="photo-stack" viewBox="0 0 100 80" aria-hidden="true"><g transform="rotate(-13 45 40)"><rect x="17" y="12" rx="8" width="58" height="48" fill="var(--stack)" stroke="var(--muted)"/></g><g transform="rotate(8 54 41)"><rect x="26" y="17" rx="8" width="58" height="48" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.7"/><path d="m30 53 14-16 11 10 7-7 18 15v5H30Z" fill="var(--accent)" opacity=".65"/><circle cx="65" cy="30" r="4" fill="var(--accent)"/></g><circle cx="79" cy="57" r="13" fill="var(--accent)"/><path d="M79 51v12m-6-6h12" stroke="var(--brand-ink)" stroke-width="2.4" stroke-linecap="round"/></svg>
+                <strong>Drop or paste an image</strong>
+                <span class="file-types" id="uploadHint">PNG, JPEG or BMP</span>
+                <span class="browse-label"><svg class="icon"><use href="#upload"/></svg>Choose image</span>
+              </button>
               <div id="previewContainer" class="preview-container" hidden><div class="preview-stage"><img id="previewImg" alt="Selected image"><span class="preview-verdict" id="previewVerdict" hidden></span></div><div class="file-row"><svg class="icon"><use href="#image"/></svg><div><strong id="fileName"></strong><span id="fileMeta"></span></div><button type="button" id="removeFile" class="icon-button remove-button" aria-label="Remove selected image">×</button></div></div>
               <div id="uploadError" class="notice error-notice" role="alert" hidden></div>
               <button class="primary-button" id="analyzeBtn" disabled><svg class="icon" id="analyzeIcon"><use href="#scan"/></svg><span id="btnText">Analyze image</span><svg class="icon button-arrow"><use href="#arrow"/></svg></button>
             </div>
           </section>
           <section class="panel output-panel" id="outputCard" aria-labelledby="resultTitle" aria-busy="false">
-            <h3 id="resultTitle" class="sr-only">Analysis results</h3><span class="sr-only" id="resultState">AWAITING INPUT</span>
-            <div id="resultsEmpty" class="results-empty"><svg class="icon" aria-hidden="true"><use href="#scan"/></svg><h4>Results appear here</h4><p>Add an image and press <strong>Analyze image</strong>.</p></div>
+            <div class="card-top"><h3 id="resultTitle"><svg class="icon"><use href="#scan"/></svg>Scan results</h3><span class="tiny-meta" id="resultState" role="status">Waiting for image</span></div>
+            <div id="resultsEmpty" class="results-empty">
+              <svg class="radar" viewBox="0 0 160 160" fill="none" aria-hidden="true">
+                <defs><linearGradient id="sweep"><stop stop-color="currentColor" stop-opacity="0"/><stop offset="1" stop-color="currentColor" stop-opacity=".32"/></linearGradient></defs>
+                <g stroke="currentColor" opacity=".38"><circle cx="80" cy="80" r="67" stroke-dasharray="1 5" stroke-width="3"/><circle cx="80" cy="80" r="55"/><circle cx="80" cy="80" r="36"/><circle cx="80" cy="80" r="17"/><path d="M80 19v122M19 80h122" opacity=".65"/></g>
+                <path d="M80 80V25a55 55 0 0 1 47 26Z" fill="url(#sweep)"/><path d="m80 80 47-29" stroke="currentColor" stroke-width="1.5"/>
+                <g fill="currentColor"><circle cx="80" cy="80" r="3"/><circle cx="109" cy="62" r="3"/><circle cx="53" cy="103" r="2" opacity=".6"/></g>
+              </svg>
+              <h4 id="emptyTitle">Ready when you are</h4><p id="emptyCopy">Choose an image to see the verdict and detector scores here.</p>
+            </div>
             <div id="loadingState" class="loading-state" role="status" hidden><div class="scan-loader" aria-hidden="true"></div><h4>Analysing…</h4><p>Large images can take longer.</p><ol class="progress-steps" id="progressSteps" aria-label="Analysis progress"><li data-step="upload">Uploading <span id="uploadPercent"></span></li><li data-step="analyze">Validating file &amp; running detectors</li><li data-step="result">Showing result</li></ol><p class="elapsed" id="elapsed" aria-live="off"></p><button id="cancelAnalysis" class="text-button">Stop waiting</button></div>
             <div id="errorState" class="error-state" role="alert" hidden><div class="error-mark" aria-hidden="true">!</div><h4>Analysis could not be completed</h4><p id="errorMessage"></p><button id="retryAnalysis" class="secondary-button" type="button">Try again</button></div>
             <div id="resultsContent" class="results-content" hidden>
@@ -137,7 +221,7 @@
               </div></div></details>
               <details id="assessmentDetails" class="explanation-details assessment-details" hidden><summary>Thresholds &amp; limitations</summary><div class="explanation-body"><div id="decisionPolicy" class="decision-policy" hidden><h5>Decision policy</h5><dl><div><dt>Policy</dt><dd id="policyName"></dd></div><div><dt>Outcome</dt><dd id="policyRule"></dd></div><div><dt>Band</dt><dd id="policyBand"></dd></div><div><dt>Thresholds from</dt><dd id="policySource"></dd></div></dl><p id="policyValidated" class="reason-note"></p><p id="policyLegacy" class="reason-note"></p></div><div class="table-scroll"><table class="threshold-table"><thead><tr><th scope="col">Applies to</th><th scope="col">Rule</th><th scope="col">Calibration</th></tr></thead><tbody id="thresholdRows"></tbody></table></div><h5>Limitations</h5><ul id="limitationsList"></ul><p class="not-proof" id="notProof"></p></div></details>
               <details id="warningsDetails" class="warnings-details" hidden><summary>Analysis notes</summary><ul id="warningsList"></ul></details>
-              <div class="result-actions"><span>Save</span><div class="action-buttons"><button id="downloadReport" class="secondary-button" type="button"><svg class="icon"><use href="#report"/></svg>Download report</button><button id="downloadReportJson" class="text-button" type="button"><svg class="icon"><use href="#download"/></svg>Report JSON</button><button id="downloadResult" class="text-button" type="button"><svg class="icon"><use href="#download"/></svg>Raw JSON</button></div></div>
+              <div class="result-actions"><span>Save</span><div class="action-buttons"><button id="downloadPdf" class="secondary-button" type="button">Download PDF</button><button id="downloadReport" class="text-button" type="button"><svg class="icon"><use href="#report"/></svg>HTML</button><button id="downloadReportJson" class="text-button" type="button"><svg class="icon"><use href="#download"/></svg>Report JSON</button><button id="downloadResult" class="text-button" type="button"><svg class="icon"><use href="#download"/></svg>Raw JSON</button></div></div>
               <p class="report-note" id="reportNote"></p>
         </section>
         <section class="regions-panel" id="regionsPanel" aria-labelledby="regionsTitle" hidden>
@@ -146,6 +230,7 @@
             <p class="explain-label"><strong>Where the spatial score came from.</strong> <span id="regionsCaveat">Not a map of hidden data; does not change the result.</span></p>
             <div class="regions-actions"><button type="button" id="regionsBtn" class="secondary-button"><svg class="icon"><use href="#layers"/></svg><span id="regionsBtnText">Map suspicious regions</span></button><p id="regionsStatus" class="tile-status" role="status" aria-live="polite"></p></div>
             <div id="regionsResult" hidden>
+              <label class="regions-toggle"><input type="checkbox" id="regionsOnly"> Show highest-scoring tile only</label>
               <div class="regions-grid">
                 <figure><div class="regions-stage"><img id="regionsOriginal" alt="Original image"></div><figcaption>Original image</figcaption></figure>
                 <figure><div class="regions-stage" id="regionsStage"><img id="regionsBase" alt="Original image with the region heatmap and tile scores"><img id="regionsHeat" class="regions-heat" alt="" aria-hidden="true"><div id="regionsTiles" class="regions-tiles" aria-hidden="true"></div></div><figcaption id="regionsOverlayCaption">Heatmap and tile scores.</figcaption></figure>
@@ -162,12 +247,79 @@
         </section>
         <p class="analysis-disclaimer" id="disclaimer">Detects statistical signs of hidden data; does not confirm malicious content.</p>
       </section>
+      <details class="fold diagnostics" id="recentScans" hidden>
+        <summary>Scans in this tab <span class="summary-note" id="recentCount"></span></summary>
+        <div class="fold-body">
+          <div class="recent-tools">
+            <p id="recentNote" role="status">The last 20 report links clear on reload or sign-out. Clearing this list leaves server reports unchanged.</p>
+            <button type="button" class="text-button" id="forgetScans">Clear list</button>
+          </div>
+          <ul class="job-rows" id="recentRows"></ul>
+        </div>
+      </details>
+      <details class="fold diagnostics" id="jobHistory" hidden>
+        <summary>My recent scans <span class="summary-note">Last 50 jobs</span></summary>
+        <div class="fold-body">
+          <p id="jobMessage" role="status"></p>
+          <ul id="jobRows" class="job-rows"></ul>
+          <button type="button" id="refreshJobs" class="text-button">Refresh scans</button>
+        </div>
+      </details>
       <details class="fold diagnostics" id="diagnostics"><summary><span class="live-dot" id="healthDot"></span>System diagnostics <span class="summary-note" id="healthStatus" role="status">Connecting…</span></summary><div class="fold-body">
         <dl class="model-list"><div><dt>Statistical engine</dt><dd id="classicalHealth">Checking</dd></div><div><dt>Spatial model</dt><dd id="spatialHealth">Checking</dd></div><div><dt>JPEG model (CNN)</dt><dd id="jpegHealth">Checking</dd></div><div><dt>JPEG detector (DCTR)</dt><dd id="jpegDctrHealth">Checking</dd></div><div><dt>JPEG detector (CNN)</dt><dd id="jpegCnnHealth">Checking</dd></div></dl>
         <button id="refreshHealth" class="text-button" type="button"><svg class="icon"><use href="#refresh"/></svg>Refresh status</button>
       </div></details>
-      <footer class="page-footer"><span>AI-Powered Image-Triggered Malware Detection</span><a href="/docs" target="_blank" rel="noopener">API ↗</a></footer>
+      <footer class="page-footer"><span>StegoShield &nbsp; / &nbsp; AI-Powered Image-Triggered Malware Detection</span><button class="nav-link" type="button" id="footerGuide">Scanner guide</button></footer>
     </main>
 <div class="sr-only" id="announcement" role="status" aria-live="polite"></div>
+<dialog id="login" aria-labelledby="loginTitle">
+  <button type="button" class="dismiss" aria-label="Close sign in" data-close>×</button>
+  <form id="loginForm" method="dialog">
+    <h2 id="loginTitle">Sign in to StegoShield</h2>
+    <p id="loginIntro">Use your scanner account to run a scan and download reports.</p>
+    <div id="googleOption" hidden>
+      <button id="googleSignIn" type="button" class="secondary-button">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.99.66-2.25 1.05-3.71 1.05-2.86 0-5.29-1.93-6.16-4.53H2.15v2.84A11 11 0 0 0 12 23z"/>
+          <path fill="#FBBC05" d="M5.84 14.09a6.6 6.6 0 0 1 0-4.18V7.07H2.15a11 11 0 0 0 0 9.86z"/>
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.55 10.55 0 0 0 12 1a11 11 0 0 0-9.85 6.07l3.69 2.84C6.71 7.31 9.14 5.38 12 5.38z"/>
+        </svg>Continue with Google
+      </button>
+      <span>or use email</span>
+    </div>
+    <label id="signupNameLabel" hidden>Display name<input id="signupName" disabled required maxlength="60" autocomplete="nickname" placeholder="Your name"></label>
+    <label><span id="loginField">Username</span><input id="loginName" autofocus autocomplete="username" required maxlength="48" placeholder="Username"></label>
+    <label>Password<input id="loginPass" type="password" autocomplete="current-password" required placeholder="Scanner password"></label>
+    <label id="confirmLabel" hidden>Confirm password<input id="confirmPass" type="password" disabled required autocomplete="new-password"></label>
+    <label id="persistLabel" hidden><input id="staySignedIn" type="checkbox"> Keep me signed in on this device</label>
+    <p id="loginError" role="alert" hidden></p>
+    <button class="primary-button" type="submit" id="loginSubmit">Sign in</button>
+  </form>
+  <div id="cloudActions" hidden><button class="text-button" id="createAccount">Create account</button>
+  <button class="text-button" id="resetPassword">Forgot password?</button></div>
+</dialog>
+<dialog id="profile" aria-labelledby="profileTitle">
+  <button type="button" class="dismiss" aria-label="Close account" data-close>&times;</button>
+  <h2 id="profileTitle">My account</h2><p id="accountIdentity"></p><p id="accountMode"></p>
+  <label id="profileNameLabel" hidden>Display name<input id="profileName" autocomplete="nickname" required maxlength="60"></label>
+  <button id="changePassword" class="text-button" hidden>Send password reset email</button>
+  <label for="preferredMode">Theme</label><select id="preferredMode"><option value="dark">Dark</option><option value="light">Light</option></select>
+  <section id="mailControls" hidden><h3>Mailbox watcher</h3>
+    <p id="mailNote"></p>
+    <p>Resume allows a running watcher to poll. It does not start a watcher or connect an inbox.</p>
+    <button id="mailSwitch" class="secondary-button" type="button">Pause polling</button>
+  </section>
+  <button id="saveProfile" class="secondary-button" hidden>Save profile</button>
+  <button id="deleteAccount" class="text-button" hidden>Delete account</button>
+  <p id="profileMessage" role="status"></p><button class="primary-button" id="endSession">Sign out</button>
+</dialog>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <button type="button" class="dismiss" aria-label="Close guide" data-close>×</button>
+  <h2 id="guideTitle">How it works</h2>
+  <h3>1. Choose an image</h3><p>Preview a PNG, BMP or JPEG up to 20 MB. For the best results, use an original RGB PNG.</p>
+  <h3>2. Run the scan</h3><p>Sign in to send the image to the scanner. It checks pixel patterns and looks for hidden scripts without running them.</p>
+  <h3>3. Review the evidence</h3><p>Check the verdict, detector scores and report. JPEGs always need review. A clean result cannot rule out every threat.</p>
+</dialog>
 </body>
 </html>

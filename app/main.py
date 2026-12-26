@@ -3,6 +3,9 @@ FastAPI application providing multi-branch steganography detection, Grad-CAM exp
 web frontend dashboard, and healthcheck endpoints according to deployment.md specifications.
 """
 
+from contextlib import asynccontextmanager, suppress
+from logging.handlers import RotatingFileHandler
+import asyncio
 import hashlib
 import os
 import re
@@ -45,17 +48,55 @@ log_dir = config.LOG_DIR if os.path.isabs(config.LOG_DIR) else os.path.join(PROJ
 os.makedirs(log_dir, exist_ok=True)
 request_logger = logging.getLogger("stegoshield.requests")
 request_logger.setLevel(logging.INFO)
-_handler = logging.FileHandler(os.path.join(log_dir, "requests.log"), encoding="utf-8")
+_handler = RotatingFileHandler(os.path.join(log_dir, "requests.log"), maxBytes=5_000_000, backupCount=4, encoding="utf-8")
 _handler.setFormatter(logging.Formatter("%(asctime)s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S"))
 request_logger.addHandler(_handler)
 
-from app import reports
+from app import reports, access, jobs, cloud
+from app.gmail import Monitor
+from app.account_routes import router as account_router
 from app.ensemble import decision_policy as dp
 from app.ensemble.fusion import EnsembleDetector, ExplainUnavailable, NoValidDetectorError
 from app.explain.localization import LocalizationUnavailable
 from app.image_validation import MAX_UPLOAD_BYTES, ImageValidationError, validate_image_bytes
 
+def prune_reports():
+    report_store.purge()
+    if app.state.cloud and getattr(app.state.cloud, "vault", None):
+        app.state.cloud.vault.purge()
+    reports.prune_expired_files(EXPLAIN_DIR, reports.RETENTION_SECONDS)
+
+
+async def clean_periodically():
+    while True:
+        try:
+            await run_in_threadpool(prune_reports)
+        except Exception:
+            request_logger.warning("Could not prune expired reports")
+        await asyncio.sleep(min(300, max(10, reports.RETENTION_SECONDS)))
+
+
+@asynccontextmanager
+async def lifespan(application):
+    cleanup = asyncio.create_task(clean_periodically())
+    provider = application.state.cloud
+    monitor = Monitor(provider, scan_attachment) if provider and provider.vault else None
+    application.state.monitor = monitor
+    worker = asyncio.create_task(monitor.run()) if monitor and monitor.configured else None
+    try:
+        yield
+    finally:
+        if worker:
+            worker.cancel()
+            with suppress(asyncio.CancelledError):
+                await worker
+        cleanup.cancel()
+        with suppress(asyncio.CancelledError):
+            await cleanup
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title=reports.APP_NAME,
     description="Detect hidden data in images and statically triage recovered payloads.",
     version="1.0.0"
@@ -63,15 +104,15 @@ app = FastAPI(
 
 # CORS is off unless STEGOSHIELD_CORS_ORIGINS lists origins: the dashboard is served by this
 # app, so it never needs cross-origin access. The previous wildcard origin with credentials
-# let any web page call the API from a visitor's browser. No cookies or auth headers are
+# let any web page call the API from a visitor's browser. No cookies are
 # used, so credentials are never allowed.
 if config.CORS_ORIGINS:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.CORS_ORIGINS,
         allow_credentials=False,
-        allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
+        allow_methods=["GET", "POST", "DELETE"],
+        allow_headers=["Content-Type", "Authorization"],
     )
 
 # Global singleton EnsembleDetector instance (checkpoint paths: STEGOSHIELD_SPATIAL_MODEL,
@@ -93,9 +134,11 @@ def _with_model_lock(fn, *args, **kwargs):
     with _MODEL_LOCK:
         return fn(*args, **kwargs)
 
-# Analysis records for report downloads: in memory only, time- and size-limited
+# Analysis records in the memory cache. Firebase mode also archives reports locally
 # (app/reports.py, docs/analysis_reports.md). Image bytes are never stored.
 report_store = reports.ReportStore()
+app.state.reports = report_store
+app.include_router(account_router)
 
 # Mount static directory if it exists
 static_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -103,7 +146,7 @@ if os.path.isdir(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
 
-UPLOAD_PATHS = ("/analyze", "/analyse", "/report", "/explain/tile", "/localize", "/share-target")
+UPLOAD_PATHS = ("/jobs", "/analyze", "/analyse", "/report", "/explain/tile", "/localize", "/share-target", "/disarm")
 # Multipart framing (boundaries, part headers) on top of the file itself.
 MULTIPART_OVERHEAD = 64 * 1024
 
@@ -118,6 +161,7 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "X-Frame-Options": "DENY",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
 
 
@@ -159,6 +203,12 @@ class UploadBodyLimit:
 
 
 app.add_middleware(UploadBodyLimit)
+app.state.backend = jobs.configured()
+app.state.cloud = cloud.configured()
+if app.state.cloud is not None and app.state.backend is not None:
+    raise RuntimeError("Choose Firebase history or the PostgreSQL queue, not both.")
+app.state.access = access.Access({} if app.state.cloud else access.read_keys())
+app.add_middleware(access.Protect)
 
 
 @app.middleware("http")
@@ -182,9 +232,83 @@ async def log_requests(request: Request, call_next):
     # service worker never pairs new HTML with a heuristically cached old stylesheet or script.
     if request.url.path.startswith("/static/"):
         response.headers.setdefault("Cache-Control", "no-cache")
+    if request.url.scheme == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     latency_ms = int((time.time() - start) * 1000)
     request_logger.info(f"{request.method} {request.url.path} | status={response.status_code} | {latency_ms}ms")
     return response
+
+
+@app.get("/auth/me", tags=["Account"])
+async def account(request: Request):
+    return {"username": request.state.user}
+
+
+def _mail_owner(request):
+    name = os.getenv("STEGOSHIELD_MAIL_OPERATOR")
+    return bool(name and request.app.state.cloud is None and request.state.user == name)
+
+
+def _mail_status(request):
+    if not _mail_owner(request):
+        return {"enabled": False}
+    return {"enabled": True,
+            "paused": os.path.exists(os.path.join(log_dir, "mail.paused")),
+            "last_poll": getattr(request.app.state, "mail_poll", None)}
+
+
+@app.get("/mail/control", tags=["Account"])
+async def mail_status(request: Request):
+    return _mail_status(request)
+
+
+@app.post("/mail/control/{action}", tags=["Account"])
+async def mail_control(request: Request, action: str):
+    if not _mail_owner(request):
+        raise HTTPException(403, "Mail operator required.")
+    pause = os.path.join(log_dir, "mail.paused")
+    if action == "poll":
+        request.app.state.mail_poll = reports.utc_now_iso()
+    elif action == "pause":
+        with open(pause, "a", encoding="utf-8"):
+            pass
+    elif action == "resume":
+        with suppress(FileNotFoundError):
+            os.remove(pause)
+    else:
+        raise HTTPException(404, "Unknown action.")
+    return _mail_status(request)
+
+
+@app.post("/profile", tags=["Account"])
+async def user_profile(request: Request, profile: cloud.Profile, initialize: bool = False):
+    """Read or create on sign-in. Only an explicit save may update an existing profile."""
+    store = request.app.state.cloud
+    if store is None:
+        raise HTTPException(404, "Profiles require Firebase.")
+    return await _storage(store.profile, request.state.user, profile.model_dump(), initialize)
+
+
+@app.get("/history", tags=["Account"])
+async def scan_history(request: Request):
+    store = request.app.state.cloud
+    if not store:
+        if request.app.state.backend:
+            rows = await _storage(request.app.state.backend.history, request.state.user)
+            return [{"id": row["analysis_id"], "time": row["created_at"], "verdict": row["verdict"]}
+                    for row in rows if row.get("state") == "completed"]
+        return report_store.history(request.state.user)
+    return await _storage(store.history, request.state.user)
+
+
+@app.delete("/history/{scan}", status_code=204, tags=["Account"])
+async def forget_scan(request: Request, scan: str):
+    store = request.app.state.cloud
+    if not store or not reports.ANALYSIS_ID_RE.fullmatch(scan):
+        raise HTTPException(404, "History entry unavailable.")
+    await _storage(store.delete, request.state.user, scan)
+    report_store.forget(request.state.user, scan)
+    return Response(status_code=204)
 
 
 @app.get("/", response_class=HTMLResponse, tags=["Dashboard"])
@@ -193,7 +317,11 @@ async def read_dashboard():
     index_path = os.path.join(static_dir, "index.html")
     if os.path.isfile(index_path):
         with open(index_path, "r", encoding="utf-8") as f:
-            return HTMLResponse(content=f.read())
+            page = f.read()
+            if app.state.cloud:
+                provider = app.state.cloud
+                page = page.replace('<html lang="en"', f'<html lang="en" data-project="{provider.project}" data-web-key="{provider.key}"', 1)
+            return HTMLResponse(content=page, headers={"Cache-Control": "no-store", "Vary": "Accept, Authorization"})
     return HTMLResponse(content=f"<h1>{reports.APP_NAME}</h1><p>Visit <a href='/docs'>/docs</a> for Swagger UI.</p>")
 
 @app.get("/manifest.webmanifest", include_in_schema=False)
@@ -294,6 +422,7 @@ async def health_check():
             "jpeg_dctr": dctr_note,
             "jpeg_cnn": cnn_note,
         },
+        "background_jobs": app.state.backend is not None,
         "limits": {"max_upload_bytes": MAX_UPLOAD_BYTES},
         "decision_policy": _policy_state(),
         "readiness_url": "/ready",
@@ -409,6 +538,13 @@ async def readiness_check():
     GET /health is the liveness check.
     """
     body = await run_in_threadpool(_readiness)
+    if app.state.backend is not None:
+        try:
+            available = await run_in_threadpool(app.state.backend.ready)
+        except Exception:
+            available = False
+        body["background_ready"] = available
+        body["ready"] = body["ready"] and available
     return JSONResponse(status_code=200 if body["ready"] else 503, content=body,
                         headers={"Cache-Control": "no-store"})
 
@@ -491,7 +627,7 @@ async def _run_analysis(file: UploadFile) -> dict:
 
 
 @app.post("/analyze", tags=["Detection"])
-async def analyze_image(file: UploadFile = File(...)):
+async def analyze_image(request: Request, file: UploadFile = File(...)):
     """
     Analyze uploaded image for steganographic content using multi-branch ensemble.
 
@@ -505,9 +641,51 @@ async def analyze_image(file: UploadFile = File(...)):
     `assessment` (verdict label, detector rows, thresholds, limitations) and `report`
     (download links valid for the retention period; docs/analysis_reports.md).
     """
+    if request.app.state.backend is not None:
+        job = await _submit(request, file)
+        if "respond-async" in request.headers.get("prefer", "").lower():
+            return _accepted(job)
+        # Preserve the scanner and legacy HTTP contract without doing inference here.
+        deadline = time.monotonic() + 100
+        while time.monotonic() < deadline:
+            await asyncio.sleep(0.5)
+            row = await _lookup(request, job)
+            if row["state"] == "completed":
+                return _result(row["record"], row["expiry"])
+            if row["state"] == "failed":
+                raise HTTPException(503, row["error"])
+        raise HTTPException(504, "Job still pending.", headers={"Location": "/jobs/" + job})
     record = await _run_analysis(file)
+    return await save_scan(request.app.state.cloud, request.state.user, record)
+
+
+async def save_scan(provider, owner, record, source="upload"):
+    expires = report_store.put(record["analysis_id"], record, owner=owner)
+    if provider and provider.vault:
+        expiry = time.time() + 30 * 86400
+        original = record["retention"]
+        record["retention"] = dict(original, policy="Encrypted report on this host for 30 days. Uploaded files are not retained.",
+                                   retention_seconds=30 * 86400)
+        try:
+            await run_in_threadpool(provider.vault.save, owner, record["analysis_id"], record, expiry)
+            expires = expiry
+        except Exception:
+            record["retention"] = original
+            request_logger.warning("Report archive unavailable")
+    result = _result(record, expires)
+    if provider:
+        result["source"] = source
+        try:
+            await run_in_threadpool(provider.record, owner, result)
+            result["history_saved"] = True
+        except Exception:
+            request_logger.warning("History write failed")
+            result["history_saved"] = False
+    return result
+
+
+def _result(record, expires):
     analysis_id = record["analysis_id"]
-    expires = report_store.put(analysis_id, record)
     result = dict(record["analysis"])
     result.update(
         analysis_id=analysis_id,
@@ -518,17 +696,81 @@ async def analyze_image(file: UploadFile = File(...)):
         report={
             "html_url": f"/reports/{analysis_id}.html",
             "json_url": f"/reports/{analysis_id}.json",
+            "pdf_url": f"/reports/{analysis_id}.pdf",
             "expires_at_utc": reports.utc_now_iso(expires),
             "retention": record["retention"]["policy"],
         },
     )
-    return JSONResponse(content=result)
+    return result
+
+
+async def _storage(call, *args):
+    try:
+        return await run_in_threadpool(call, *args)
+    except jobs.QueueFull:
+        raise HTTPException(429, "Scan queue full.", headers={"Retry-After": "5"}) from None
+    except Exception as exc:
+        request_logger.error("Background service unavailable (%s)", type(exc).__name__)
+        raise HTTPException(503, "Background service unavailable.", headers={"Retry-After": "5"}) from None
+
+
+def _backend(request):
+    backend = request.app.state.backend
+    if backend is None:
+        raise HTTPException(503, "Background processing is not configured.")
+    return backend
+
+
+async def _submit(request, file):
+    backend = _backend(request)
+    _check_declared_type(file)
+    data = await _read_upload(file)
+    try:
+        image = await run_in_threadpool(validate_image_bytes, data)
+        image.close()
+    except ImageValidationError as exc:
+        raise HTTPException(exc.status_code, exc.detail) from None
+    return await _storage(backend.enqueue, request.state.user, file.filename or "",
+                          file.content_type or "", data)
+
+
+def _accepted(job):
+    url = "/jobs/" + job
+    return JSONResponse({"id": job, "state": "queued", "status_url": url}, status_code=202,
+                        headers={"Location": url, "Retry-After": "1"})
+
+
+async def _lookup(request, job):
+    if not re.fullmatch("[0-9a-f]{32}", job):
+        raise HTTPException(404, "Job not found.")
+    row = await _storage(_backend(request).status, request.state.user, job)
+    if row is None:
+        raise HTTPException(404, "Job not found.")
+    return row
+
+
+@app.post("/jobs", status_code=202, tags=["Background"])
+async def submit_job(request: Request, file: UploadFile = File(...)):
+    return _accepted(await _submit(request, file))
+
+
+@app.get("/jobs", tags=["Background"])
+async def list_jobs(request: Request):
+    return await _storage(_backend(request).history, request.state.user)
+
+
+@app.get("/jobs/{job_id}", tags=["Background"])
+async def job_status(request: Request, job_id: str):
+    row = await _lookup(request, job_id)
+    if row["state"] == "completed":
+        return {"id": job_id, "state": "completed", "result": _result(row["record"], row["expiry"])}
+    return {"id": job_id, "state": row["state"], "error": row["error"]}
 
 
 @app.post("/analyse", tags=["Detection"])
-async def analyse_image(file: UploadFile = File(...)):
+async def analyse_image(request: Request, file: UploadFile = File(...)):
     """Alias for POST /analyze (British spelling per deployment.md contract)."""
-    return await analyze_image(file)
+    return await analyze_image(request, file)
 
 
 REPORT_HEADERS = {
@@ -544,6 +786,9 @@ def _report_response(record: dict, fmt: str) -> Response:
     report = reports.build_report(record)
     filename = reports.report_filename(record["analysis_id"], fmt)
     headers = {**REPORT_HEADERS, "Content-Disposition": f'attachment; filename="{filename}"'}
+    if fmt == "pdf":
+        from app.pdf_report import render
+        return Response(render(report), media_type="application/pdf", headers=headers)
     if fmt == "json":
         return Response(reports.render_json(report), media_type="application/json", headers=headers)
     return Response(reports.render_html(report), media_type="text/html; charset=utf-8",
@@ -551,39 +796,45 @@ def _report_response(record: dict, fmt: str) -> Response:
 
 
 @app.get("/reports/{report_name}", tags=["Reports"])
-async def get_report(report_name: str):
+async def get_report(request: Request, report_name: str):
     """
     Download the analysis report for a recent `POST /analyze` call.
 
     `report_name` is `<analysis_id>.html` (printable, self-contained) or
-    `<analysis_id>.json`. Records expire after the retention period
-    (STEGOSHIELD_RETENTION_SECONDS, default 3600) and on restart; then this returns 404.
+    `<analysis_id>.json` or `<analysis_id>.pdf`. Records expire after the retention period
+    (STEGOSHIELD_RETENTION_SECONDS, default 3600) and, in local memory mode, on restart. Missing reports return 404.
     """
     # The name is matched against a strict allowlist before any lookup. It never reaches
     # the filesystem, and the download name is rebuilt from the validated ID.
     match = reports.REPORT_NAME_RE.match(report_name)
     if not match:
         raise HTTPException(status_code=400, detail=(
-            "Malformed report name. Expected <analysis_id>.html or <analysis_id>.json."))
+            "Malformed report name. Expected <analysis_id>.html , <analysis_id>.json or <analysis_id>.pdf."))
     analysis_id, fmt = match.groups()
-    record = report_store.get(analysis_id)
+    if request.app.state.backend is None:
+        record = report_store.get(analysis_id, owner=request.state.user)
+        cloud_store = request.app.state.cloud
+        if record is None and cloud_store and cloud_store.vault:
+            record = await _storage(cloud_store.vault.read, request.state.user, analysis_id)
+    else:
+        record = await _storage(request.app.state.backend.report, request.state.user, analysis_id)
     if record is None:
         raise HTTPException(status_code=404, detail=(
             "Report not found. It may have expired; analyse the image again."))
-    return _report_response(record, fmt)
+    return await run_in_threadpool(_report_response, record, fmt)
 
 
 @app.post("/report", tags=["Reports"])
 async def create_report(file: UploadFile = File(...),
-                        format: str = Query("html", pattern="^(html|json)$")):
+                        format: str = Query("html", pattern="^(html|json|pdf)$")):
     """
-    Analyse an upload and return its report directly as a download (`format=html|json`).
+    Analyse an upload and return its report directly as a download (`format=html|json|pdf`).
 
     Stateless: nothing is kept after the response, so no follow-up download link exists.
     Same validation and limits as POST /analyze.
     """
     record = await _run_analysis(file)
-    return _report_response(record, format)
+    return await run_in_threadpool(_report_response, record, format)
 
 
 # Coordinates beyond any image the validator accepts (4096 px per side at most in practice).
@@ -711,7 +962,7 @@ async def disarm_image(file: UploadFile = File(...)):
 
 
 @app.get("/explain/{request_id}.png", tags=["Explainability"])
-async def get_explainability_heatmap(request_id: str):
+async def get_explainability_heatmap(request: Request, request_id: str):
     """
     Serve saved Grad-CAM explainability heatmap overlay PNG image.
     """
@@ -721,6 +972,13 @@ async def get_explainability_heatmap(request_id: str):
     if not REQUEST_ID_RE.match(request_id):
         raise HTTPException(status_code=400, detail="Malformed request ID.")
 
+    if request.app.state.backend is not None:
+        png = await _storage(request.app.state.backend.report, request.state.user, request_id, True)
+        if not png:
+            raise HTTPException(404, detail="Heatmap not found.")
+        return Response(png, media_type="image/png")
+    if report_store.get(request_id, owner=request.state.user) is None:
+        raise HTTPException(status_code=404, detail="Heatmap not found.")
     file_path = os.path.join(EXPLAIN_DIR, f"{request_id}.png")
     # Past the retention period a heatmap is treated as gone even before the next prune.
     if (not os.path.isfile(file_path)
@@ -728,3 +986,14 @@ async def get_explainability_heatmap(request_id: str):
         raise HTTPException(status_code=404, detail=f"Grad-CAM heatmap for request '{request_id}' not found.")
 
     return FileResponse(file_path, media_type="image/png")
+
+
+async def scan_attachment(owner, raw, ext, mime):
+    from io import BytesIO
+    from starlette.datastructures import Headers
+    upload = UploadFile(BytesIO(raw), filename="attachment."+ext, headers=Headers({"content-type":mime}))
+    record = await _run_analysis(upload)
+    result = await save_scan(app.state.cloud, owner, record, "gmail")
+    if not result.get("history_saved"):
+        raise HTTPException(503, "Gmail history unavailable")
+    return result["verdict"]

@@ -452,7 +452,32 @@ images, become review flags instead of STEGO DETECTED. A firm STEGO DETECTED now
 embedded-text payload signal, which is specific to this dataset's sequential LSB embedding.
 The previous file is kept at `reports/false_alarm_fix/decision_policy_before_abstain_v2.json`.
 
-## 11. JPEG rule: the DCTR score can clear in-scope JPEGs ("abstain-v4", shipped 2026-10-26)
+### Evaluating a new PNG cohort
+
+Use a CSV with columns `path,source_id,label`. Paths are relative to the CSV.
+Labels are `clean` or `stego`. Give each original and all its derivatives the same
+stable source ID. Supply a text file listing all previously used source IDs, one
+per line, including training, validation, prior tests and exploratory work.
+Check source provenance and near duplicates separately. The tool checks exact
+pixel duplicates within the CSV and matches IDs against the supplied list.
+
+Run from the project root with the project environment active.
+
+```powershell
+python -m tools.evaluate_png_release cohort.csv --exclude prior_ids.txt --out reports/png_release/new.json
+```
+
+Use a new output filename per run. Review errors before interpreting rates.
+An uncertain result counts separately from a missed detection or false alarm.
+
+## 11. JPEG review policy (2026-12-25)
+
+The shipped policy now returns `UNCERTAIN` for all JPEGs. Both JPEG thresholds are null.
+DCTR scores are display-only. Two known positive ALASKA images (JUNIWARD and UERD
+41593.jpg) previously returned `CLEAN`. Keep JPEG clearance disabled until independent
+validation supports it. The model metadata and previous validation results remain for audit.
+
+### Historical DCTR clearance rule (2026-10-26)
 
 **Change.** New policy fields `jpeg_stego_threshold`, `jpeg_clean_threshold`,
 `jpeg_model_sha256`, `jpeg_scope`, `jpeg_validation` and `jpeg_decides_stego` (all off by

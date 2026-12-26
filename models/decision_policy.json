@@ -1,5 +1,5 @@
 {
-  "name": "abstain-v4 (abstain-v3 pixel rules; DCTR score can say CLEAN for grayscale quality-75 512 px JPEGs, never STEGO)",
+  "name": "abstain-v4 (abstain-v3 pixel rules; JPEG review required, DCTR display only)",
   "stego_threshold": 0.4913,
   "clean_threshold": 0.4913,
   "thresholds_source": "fitted on validation data (2000 clean / 6000 stego), SRNet max over non-uniform tiles: the conformal (n+1) policy fit at false-alarm target 0.1% / miss target 5.0% admits any threshold >= 0.475; kept at 0.4913 because upscaled copies of validation clean covers reach 0.4820 (0.475 would flag 32-33 of 200 bicubic/bilinear/nearest x2 copies, 0.4913 flags none); payload-structure rule counted (rates are for the whole policy)",
@@ -68,8 +68,8 @@
     },
     "scope": "measured rates on these image sets; not a per-image probability of error"
   },
-  "jpeg_stego_threshold": 0.9508,
-  "jpeg_clean_threshold": 0.2736,
+  "jpeg_stego_threshold": null,
+  "jpeg_clean_threshold": null,
   "jpeg_model_sha256": "6ea4490db2d58520347d9c8517c8bddd19786cf91fe8069d1aed127062b0e490",
   "jpeg_scope": {
     "mode": "L",

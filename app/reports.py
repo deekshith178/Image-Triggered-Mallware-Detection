@@ -3,8 +3,8 @@ Analysis records and downloadable reports for the image analysis API.
 
 What this module keeps, and for how long (see docs/analysis_reports.md):
 
-* Uploaded bytes are never written to disk by the service and are dropped when the request
-  ends. Only their SHA-256, size, decoded format and dimensions are recorded.
+* In queued mode Redis temporarily holds uploads. PostgreSQL stores results and overlays.
+  See docs/background.md for retention. The following details describe local memory mode.
 * Each `POST /analyze` result is kept **in memory** for `RETENTION_SECONDS` (default 1 h,
   env `STEGOSHIELD_RETENTION_SECONDS`), at most `MAX_RECORDS` entries (default 50, env
   `STEGOSHIELD_REPORT_MAX_ENTRIES`), so its report can be downloaded. A restart clears it.
@@ -50,7 +50,7 @@ MAX_RECORDS = _env_int("STEGOSHIELD_REPORT_MAX_ENTRIES", 50, 1)
 # Analysis IDs are generated here, never taken from the client. They double as Grad-CAM
 # file names and report file names, so they are limited to [A-Za-z0-9_-].
 ANALYSIS_ID_RE = re.compile(r"^req_[0-9]{13}_[0-9a-f]{12}$")
-REPORT_NAME_RE = re.compile(r"^(req_[0-9]{13}_[0-9a-f]{12})\.(html|json)$")
+REPORT_NAME_RE = re.compile(r"^(req_[0-9]{13}_[0-9a-f]{12})\.(html|json|pdf)$")
 
 VERDICT_LABELS = {
     "STEGO_DETECTED": "STEGO DETECTED",
@@ -191,24 +191,45 @@ class ReportStore:
         self._lock = threading.Lock()
 
     def _purge(self, now):
-        for key in [k for k, (t, _) in self._items.items() if now - t > self.ttl_seconds]:
+        for key in [k for k, (t, _, _) in self._items.items() if now - t > self.ttl_seconds]:
             del self._items[key]
         while len(self._items) > self.max_entries:
             del self._items[min(self._items, key=lambda k: self._items[k][0])]
 
-    def put(self, analysis_id: str, record: dict) -> float:
+    def put(self, analysis_id: str, record: dict, *, owner=None) -> float:
         """Store a record; returns its expiry time (epoch seconds)."""
         with self._lock:
             now = self._clock()
-            self._items[analysis_id] = (now, record)
+            self._items[analysis_id] = (now, record, owner)
             self._purge(now)
             return now + self.ttl_seconds
 
-    def get(self, analysis_id: str):
+    def get(self, analysis_id: str, *, owner=None):
         with self._lock:
             self._purge(self._clock())
             item = self._items.get(analysis_id)
-            return None if item is None else item[1]
+            return None if item is None or item[2] != owner else item[1]
+
+    def forget(self, owner, scan=None):
+        with self._lock:
+            for key, (_, _, user) in list(self._items.items()):
+                if user == owner and (scan is None or key == scan):
+                    del self._items[key]
+
+    def history(self, owner):
+        with self._lock:
+            self._purge(self._clock())
+            return [{"id": key, "time": rec["analysed_at_utc"],
+                     "verdict": rec["analysis"]["verdict"],
+                     "format": rec["input"].get("detected_format"),
+                     "filename": rec["input"].get("file_name"),
+                     "expires": utc_now_iso(created + self.ttl_seconds)}
+                    for key, (created, rec, user) in reversed(self._items.items())
+                    if user == owner][:100]
+
+    def purge(self):
+        with self._lock:
+            self._purge(self._clock())
 
     def __len__(self):
         with self._lock:
@@ -759,7 +780,7 @@ def _threat_html(threat) -> str:
 
 def report_filename(analysis_id: str, fmt: str) -> str:
     """Server-chosen download name; the client's file name never reaches it."""
-    if not ANALYSIS_ID_RE.match(analysis_id) or fmt not in ("html", "json"):
+    if not ANALYSIS_ID_RE.match(analysis_id) or fmt not in ("html", "json", "pdf"):
         raise ValueError("invalid analysis id or report format")
     return f"stegoshield-report-{analysis_id}.{fmt}"
 

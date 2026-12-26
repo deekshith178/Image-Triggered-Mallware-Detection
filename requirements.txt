@@ -19,3 +19,7 @@ matplotlib>=3.7.0
 # Testing & Quality
 pytest>=7.3.0
 httpx>=0.24.0
+
+# PostgreSQL and Redis background processing
+psycopg[binary]>=3.2.10,<4
+redis>=6.4,<7

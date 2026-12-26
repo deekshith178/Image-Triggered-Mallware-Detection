@@ -178,7 +178,7 @@ def test_post_report_is_stateless_download():
 
     html = upload("/report", data=png_bytes(seed=4))
     assert html.status_code == 200 and html.headers["content-type"].startswith("text/html")
-    assert upload("/report?format=pdf").status_code == 422
+    assert upload("/report?format=xml").status_code == 422
 
 
 def test_report_name_never_uses_client_filename():
@@ -236,7 +236,7 @@ def test_report_store_caps_entries():
 
 def test_stored_record_holds_no_image_bytes():
     body = upload(data=png_bytes(seed=5)).json()
-    record = main.report_store.get(body["analysis_id"])
+    record = main.report_store.get(body["analysis_id"], owner="fixture")
 
     def walk(v):
         if isinstance(v, (bytes, bytearray, memoryview)):

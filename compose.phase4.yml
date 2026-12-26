@@ -1,0 +1,36 @@
+name: stegoshield-data
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: stegoshield
+      POSTGRES_USER: stego
+      POSTGRES_PASSWORD: ${STEGO_PG_PASSWORD:?Run python -m tools.phase4 init}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - jobdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stego -d stegoshield"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine
+    environment:
+      REDIS_PASSWORD: ${STEGO_REDIS_PASSWORD:?Run python -m tools.phase4 init}
+    command:
+      - sh
+      - -ec
+      - 'exec redis-server --save "" --appendonly no --maxmemory 1gb --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"'
+    ports:
+      - "127.0.0.1:56379:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  jobdata:

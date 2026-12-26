@@ -85,11 +85,12 @@ def test_window_overhanging_the_edge_is_moved_inside():
 
 
 @needs_model
-def test_nothing_is_written_to_disk():
-    os.makedirs(main.EXPLAIN_DIR, exist_ok=True)
-    before = set(os.listdir(main.EXPLAIN_DIR))
+def test_nothing_is_written_to_disk(tmp_path, monkeypatch):
+    # Isolate both reader and writer from concurrent /analyze requests and pruning.
+    monkeypatch.setattr(main, "EXPLAIN_DIR", str(tmp_path))
+    monkeypatch.setattr(fusion, "EXPLAIN_DIR", str(tmp_path))
     assert explain(png(seed=4), 10, 10).status_code == 200
-    assert set(os.listdir(main.EXPLAIN_DIR)) == before
+    assert not list(tmp_path.iterdir())
 
 
 @needs_model

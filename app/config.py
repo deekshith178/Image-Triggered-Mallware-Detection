@@ -1,7 +1,7 @@
 """
 Runtime configuration read from environment variables (see .env.example).
 
-The service holds no secrets: there are no API keys, tokens or passwords to configure.
+Credentials and backend URLs are managed by app.access and app.jobs.
 Every setting has a safe default, so `uvicorn app.main:app` works with no environment at
 all. Invalid values fall back to the default rather than stopping the service; the value
 actually in effect is reported by GET /health (`limits`) and GET /ready.

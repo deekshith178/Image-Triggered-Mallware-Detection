@@ -1,5 +1,20 @@
-# Build context: only app/, requirements*.txt and the Dockerfile are needed.
-# Everything large or private stays out (the dataset alone is several GB).
+# Default deny. Only inference source, migrations and site assets enter the build context.
+**
+!Dockerfile
+!requirements.txt
+!requirements-lock.txt
+!requirements-firebase.txt
+!app/*.py
+!app/*.sql
+!app/**/*.py
+!app/**/*.sql
+!app/static/**/*.html
+!app/static/**/*.css
+!app/static/**/*.js
+!app/static/**/*.webmanifest
+!app/static/icons/*.ico
+!app/static/icons/*.svg
+!app/static/icons/*.png
 .git/
 .claude/
 .venv/
@@ -9,7 +24,7 @@ venv/
 .pytest_cache/
 .env
 .env.*
-!.env.example
+**/.env*
 
 # Data, archives and weights (models are mounted at run time, never baked in)
 dataset/

@@ -137,6 +137,8 @@ def test_get_explain_image_endpoint():
     # project root, so a test using "app/explain/output" only passed when pytest happened
     # to be invoked from the repository root.
     os.makedirs(EXPLAIN_DIR, exist_ok=True)
+    from app.main import report_store
+    report_store.put("test_req_999", {}, owner="fixture")
     test_file = os.path.join(EXPLAIN_DIR, "test_req_999.png")
     Image.new("RGB", (64, 64), color="red").save(test_file)
 
@@ -225,10 +227,12 @@ def test_pwa_service_worker_endpoint():
     assert response.status_code == 200
     assert "application/javascript" in response.headers["content-type"]
     assert response.headers.get("service-worker-allowed") == "/"
-    assert "stegoshield-shell-v24" in response.text
+    assert "stegoshield-shell-v35" in response.text
     assert "/static/analysis-view.js" in response.text
     assert "/report" in response.text
     assert "/share-target" in response.text
+    assert "url.pathname.startsWith('/static/')" in response.text
+    assert "'/'," not in response.text
 
 
 def test_pwa_share_target_fallback():

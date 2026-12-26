@@ -12,6 +12,252 @@
   const percent = value => Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : "—";
   const View = window.StegoView;
   let elapsedTimer = null;
+  // This tab alone holds the credential. Do not persist it in storage or URLs.
+  let authorization = "", resumeScan = false, hasHistory = false;
+  let recent = [];
+  let authAttempt = 0;
+  const identity = window.ScannerIdentity;
+  let accountName = "";
+  const tools = window.ScannerTools.mount({
+    signedIn:()=>Boolean(authorization), prompt:promptLogin, scan:scanBatchFile,
+    stop:()=>request?.abort(), busy:()=>Boolean(request), api:(...args)=>api(...args), download:downloadReport
+  });
+  identity.configureLogin();
+  function expireSession() {
+    // Unmount all private views, including pending batch rows and comparison canvases.
+    document.body.hidden = true;
+    request?.abort();
+    forgetSession();
+    location.reload();
+  }
+  function forgetSession() {
+    authorization = "";
+    profileData=null;
+    authAttempt++;
+    tools.resetHistory();
+    show("historyTools", false);
+    $("refreshHistory").textContent = "Sign in";
+    $("historyStatus").textContent = "Sign in to see your scan history.";
+    accountName = "";
+    recent = [];
+    renderRecent();
+    $("accountLabel").textContent = "Sign in";
+    $("accountBtn").removeAttribute("title");
+    $("jobRows").replaceChildren();
+    show("jobHistory", false);
+  }
+  function renderRecent() {
+    const list = $("recentRows");
+    list.replaceChildren();
+    show("recentScans", !hasHistory && recent.length > 0);
+    $("recentCount").textContent = String(recent.length);
+    for (const item of recent) {
+      const row = document.createElement("li");
+      const label = document.createElement("span");
+      const name = document.createElement("bdi");
+      name.textContent = item.filename;
+      const details = document.createElement("small");
+      details.textContent = new Date(item.time).toLocaleTimeString() + " · " + VERDICT_TITLES[item.verdict];
+      label.append(name, details);
+      row.append(label);
+      if (item.expires <= Date.now()) {
+        row.append("Expired");
+      } else {
+        for (const format of ["pdf","html","json"]) {
+          if (!item[format]) continue;
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "text-button";
+          button.textContent = format.toUpperCase();
+          button.setAttribute("aria-label", "Download " + button.textContent + " for " + item.filename);
+          button.addEventListener("click", () => downloadReport(item[format], $("recentNote")));
+          row.append(button);
+        }
+      }
+      list.append(row);
+    }
+  }
+  $("recentScans").addEventListener("toggle", renderRecent);
+  $("forgetScans").addEventListener("click", () => {
+    recent = [];
+    renderRecent();
+    say("Cleared report links in this tab.");
+    $("accountBtn").focus();
+  });
+  const api = async (path, options = {}) => {
+    const target = new URL(path, location.origin);
+    if (target.origin !== location.origin) throw new Error("Invalid scanner URL");
+    if (!authorization) throw new Error("Sign in to continue.");
+    if (identity.cloud) authorization = await identity.token();
+    const token = authorization;
+    const deadline = AbortSignal.timeout(60000);
+    const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+    return window.fetch(target, {...options, signal, redirect: "error",
+      headers: {...options.headers, Authorization: token}}).then(response => {
+        if (response.status === 401 && token === authorization) expireSession();
+        return response;
+      });
+  };
+  let profileData=null;
+  async function syncProfile(initialize) {
+    const version=authAttempt;
+    const display_name=initialize?identity.defaultName():$("profileName").value.trim();
+    if (!display_name) {
+      $("profileMessage").textContent="Enter your display name.";
+      return;
+    }
+    $("saveProfile").disabled=true;
+    try {
+      const res=await api("/profile?initialize="+initialize,{
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({display_name,theme:document.documentElement.dataset.theme || "dark"})
+      });
+      if (!res.ok) throw new Error();
+      const data=await res.json();
+      if (version!==authAttempt || !authorization) return;
+      profileData=data;
+      window.Personal.profile(data.display_name);
+      $("profileName").value=data.display_name;
+      $("saveProfile").textContent="Save profile";
+      $("preferredMode").value=data.theme;
+      applyTheme(data.theme);
+      drawField();
+      $("accountBtn").title=data.display_name+" ("+accountName+")";
+      $("profileMessage").textContent=initialize?"":"Profile saved.";
+    } catch {
+      $("profileMessage").textContent=initialize?"Profile unavailable. Retry loading it.":"Could not save. Please retry.";
+      if (initialize) $("saveProfile").textContent="Retry loading profile";
+    } finally {
+      $("saveProfile").disabled=false;
+      $("profileName").disabled=!profileData;
+    }
+  }
+  $("saveProfile").onclick=()=>syncProfile(!profileData);
+  window.Personal.mount({api,identity,tools,leave:()=>$("endSession").click()});
+  function promptLogin(resume) {
+    identity.setRegister(false);
+    resumeScan = resume;
+    show("loginError", false);
+    $("loginSubmit").textContent = resume && resume !== "history" ? "Sign in and scan" : "Sign in";
+    $("login").showModal();
+  }
+  $("accountBtn").addEventListener("click", () => {
+    if (!authorization) return promptLogin(false);
+    $("accountIdentity").textContent = accountName;
+    $("accountMode").textContent = identity.cloud ? "Verified Firebase account" : "Local account. Sign-in ends on reload.";
+    $("preferredMode").value = document.documentElement.dataset.theme;
+    show("deleteAccount",identity.cloud);
+    show("profileNameLabel",identity.cloud);
+    show("saveProfile",identity.cloud);
+    if (identity.cloud) {
+      $("profileName").disabled=!profileData;
+      $("profileName").value=profileData?.display_name || "";
+      $("profileMessage").textContent=profileData?"":$("saveProfile").disabled?"Loading profile...":"Profile unavailable. Retry loading it.";
+    }
+    show("changePassword", identity.cloud && Boolean(identity.passwordEnabled()));
+    show("mailControls", false);
+    $("profile").showModal();
+    if (!identity.cloud) updateMail();
+  });
+  async function updateMail(action) {
+    $("mailSwitch").disabled = true;
+    try {
+      const response = await api("/mail/control"+(action ? "/"+action : ""),{method:action?"POST":"GET"});
+      if (!response.ok) throw new Error();
+      const info = await response.json();
+      show("mailControls", info.enabled);
+      if (info.enabled) {
+        $("mailNote").textContent = (info.paused ? "Paused" : "Polling allowed") +
+          (info.last_poll ? " · Last check " + new Date(info.last_poll).toLocaleString() : " · No watcher check since startup");
+        $("mailSwitch").textContent = info.paused ? "Resume polling" : "Pause polling";
+        $("mailSwitch").onclick = () => updateMail(info.paused ? "resume" : "pause");
+      }
+    } catch { $("profileMessage").textContent="Watcher controls unavailable."; }
+    finally { $("mailSwitch").disabled = false; }
+  }
+  $("profile").addEventListener("close", () => {
+    $("profileMessage").textContent = "";
+  });
+  $("preferredMode").onchange = () => {
+    if ($("preferredMode").value !== document.documentElement.dataset.theme) $("themeToggle").click();
+  };
+  $("changePassword").onclick = () => identity.sendReset(accountName, text => $("profileMessage").textContent=text);
+  $("endSession").onclick = async () => {
+    request?.abort();
+    try { await identity.signOut(); forgetSession(); location.reload(); }
+    catch { $("profileMessage").textContent="Could not sign out of Firebase. Retry before leaving this device."; }
+  };
+  $("guideBtn").addEventListener("click", () => $("guide").showModal());
+  $("footerGuide").addEventListener("click", () => $("guide").showModal());
+  document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
+  $("login").addEventListener("close", () => {
+    if (!authorization) authAttempt++;
+    $("confirmPass").value = $("signupName").value = "";
+    $("loginPass").value = "";
+    $("loginSubmit").disabled = false;
+  });
+  $("loginForm").addEventListener("submit", e => {
+    e.preventDefault();
+    authenticate(false);
+  });
+  $("googleSignIn").onclick=()=>authenticate(true);
+  async function authenticate(google) {
+    if ($("loginSubmit").disabled) return;
+    $("loginError").dataset.success="false";
+    if (!google && identity.registering()) return identity.register();
+    $("loginError").hidden=true;
+    const attempt = ++authAttempt;
+    $("googleSignIn").disabled=$("loginSubmit").disabled = true;
+    try {
+      const nameInput=$("loginName").value.trim();
+      const {name,token}=google ? await identity.googleLogin() :
+        {name:nameInput,token:await identity.login(nameInput,$("loginPass").value)};
+      if (attempt !== authAttempt) { if (identity.cloud) await identity.signOut(); return; }
+      if (!token) {
+        $("loginError").textContent="Verify your email using the link in your inbox and sign in again.";
+        show("loginError",true);
+        return;
+      }
+      const res = await window.fetch("/auth/me", {headers: {Authorization: token}, redirect:"error", cache:"no-store", signal: AbortSignal.timeout(15000)});
+      if (attempt !== authAttempt || !$("login").open) { if (identity.cloud) await identity.signOut(); return; }
+      if (!res.ok) {
+        if (identity.cloud) await identity.signOut();
+        $("loginError").textContent = res.status === 429 ? "Too many attempts. Wait a minute and try again." :
+          res.status === 503 ? "The sign-in service is unavailable. Try again later." : "Check your account and password.";
+        show("loginError", true);
+        return;
+      }
+      authorization = token;
+      accountName = name;
+      $("accountLabel").textContent = "Account";
+      $("accountBtn").title = "Signed in as " + name;
+      $("login").close();
+      show("jobHistory", hasHistory);
+      if (identity.cloud) syncProfile(true);
+      window.Personal.start(name,!resumeScan && !selectedFile && tools.active()==="workspace");
+      say("Signed in.");
+      if (resumeScan === "batch") tools.runBatch();
+      else if (resumeScan === "history" || tools.active()==="history") tools.loadHistory();
+      else if (resumeScan) runAnalysis();
+    } catch (error) {
+      if (attempt !== authAttempt) return;
+      if (identity.cloud && !authorization) await identity.signOut().catch(()=>{});
+      const messages={
+        "auth/operation-not-allowed":"Enable Google in Firebase Authentication under Sign-in method.",
+        "auth/unauthorized-domain":"Add "+location.hostname+" to Firebase Authentication > Settings > Authorized domains.",
+        "auth/popup-blocked":"Allow pop-ups for this site and try Google again.",
+        "auth/popup-closed-by-user":"Google sign-in was cancelled. Try again when ready.",
+        "auth/account-exists-with-different-credential":"Use your existing sign-in method for this email.",
+        "google/unverified":"Choose a Google account with a verified email."
+      };
+      $("loginError").textContent = google ? (messages[error.code] || "Google sign-in failed. Try again in a regular browser.") :
+        identity.cloud ? "Sign-in failed. Check your credentials and connection." : "Could not reach the scanner. Try again.";
+      show("loginError", true);
+    } finally {
+      $("googleSignIn").disabled=false;
+      if (attempt === authAttempt) $("loginSubmit").disabled = false;
+    }
+  }
 
   function resetResults() {
     result = null;
@@ -24,7 +270,9 @@
     show("loadingState", false);
     if ($("errorState")) show("errorState", false);
     show("resultsEmpty", true);
-    $("resultState").textContent = "AWAITING INPUT";
+    $("resultState").textContent = selectedFile ? "Ready to scan" : "Waiting for image";
+    $("emptyTitle").textContent = selectedFile ? "Image loaded" : "Ready when you are";
+    $("emptyCopy").textContent = selectedFile ? "Select Analyze image to start the scan." : "Choose an image to see the verdict and detector scores here.";
   }
 
   // Error state in the results card: what went wrong, plus a retry that keeps the file.
@@ -99,6 +347,16 @@
     }
   }
 
+  // Only accept an explicit paste into an empty workspace. Never upload on paste.
+  document.addEventListener("paste", event => {
+    if (tools.active()!=="workspace" || selectedFile || request || document.querySelector("dialog[open]") ||
+        event.target.isContentEditable || event.target.closest?.("input, textarea")) return;
+    const files = event.clipboardData?.files;
+    if (!files?.length) return;
+    event.preventDefault();
+    if (files.length !== 1) return uploadError("Please paste one image at a time.");
+    selectFile(files[0]);
+  });
   $("dropzone").addEventListener("click", () => $("fileInput").click());
   $("fileInput").addEventListener("change", event => {
     selectFile(event.target.files[0]);
@@ -172,7 +430,7 @@
     $("scoreSpatial").textContent = spatial.weights_loaded ? percent(spatial.score) : "—";
     $("statusSpatial").textContent = spatial.weights_loaded ? "Trained model · included" : "No trained weights · excluded";
     $("scoreJpeg").textContent = jpeg.applicable && jpeg.weights_loaded ? percent(jpeg.score) : "—";
-    $("statusJpeg").textContent = !jpeg.applicable ? "Not applicable to this image" : jpeg.weights_loaded ? "Trained model · included" : "No trained weights · excluded";
+    $("statusJpeg").textContent = !jpeg.applicable ? "Not applicable to this image" : jpeg.weights_loaded ? "For review only" : "No trained JPEG weights loaded";
     $("jpegValueLabel").textContent = jpeg.applicable ? "Model score" : "JPEG only";
     $("tilesMeta").textContent = spatial.weights_loaded ? `${spatial.tiles_scored ?? "—"} tiles inspected` : jpeg.applicable && jpeg.weights_loaded ? "Statistical + JPEG evidence" : "Statistical evidence only";
     renderPayloadStructure(data.branch_results.payload_structure, data.verdict_override);
@@ -253,15 +511,15 @@
     $("scoreLocator").textContent = locator?.available ? `${(100 * locator.region_fraction).toFixed(2)}%` : "—";
     const jpeg = m.jpeg_dctr;
     if ($("statusJpegDctr")) {
-      const flag = jpeg?.available ? (jpeg.flagged_at_validation_threshold ? "above" : "below") : "";
-      $("statusJpegDctr").textContent = jpeg?.available
+      const flag = jpeg?.available && jpeg.quality_in_training_range && Number.isFinite(jpeg.threshold) ? (jpeg.flagged_at_validation_threshold ? "above" : "below") : "";
+      $("statusJpegDctr").textContent = jpeg?.available && !flag ? "Outside validated scope. Review required." : jpeg?.available
         ? `Shown only · ${flag} its validation threshold ${jpeg.threshold} · JPEG quality ${jpeg.jpeg_quality}${jpeg.quality_in_training_range ? "" : " (not trained on)"}`
         : status(jpeg);
       $("scoreJpegDctr").textContent = jpeg?.available ? percent(jpeg.score) : "—";
     }
     const cnn = m.jpeg_cnn;
     if ($("statusJpegCnn")) {
-      const flag = cnn?.available && cnn.threshold != null ? (cnn.flagged_at_validation_threshold ? "above" : "below") : "";
+      const flag = cnn?.available && cnn.quality_in_training_range && Number.isFinite(cnn.threshold) ? (cnn.flagged_at_validation_threshold ? "above" : "below") : "";
       $("statusJpegCnn").textContent = cnn?.available
         ? `${flag ? `${flag} its validation threshold ${cnn.threshold} · ` : ""}JPEG quality ${cnn.jpeg_quality}${cnn.quality_in_training_range ? "" : " (not trained on)"}`
         : status(cnn);
@@ -286,7 +544,7 @@
     try {
       const body = new FormData();
       body.append("file", selectedFile);
-      const response = await fetch("/disarm", { method: "POST", body });
+      const response = await api("/disarm", { method: "POST", body });
       if (!response.ok) {
         const detail = await response.json().catch(() => ({}));
         throw new Error(typeof detail.detail === "string" ? detail.detail : `Disarm failed (${response.status}).`);
@@ -573,7 +831,7 @@
     body.append("left", String(left));
     body.append("top", String(top));
     try {
-      const response = await fetch("/explain/tile", { method: "POST", body, signal: controller.signal });
+      const response = await api("/explain/tile", { method: "POST", body, signal: controller.signal });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(View.errorMessage(response.status, data));
       if (seq !== tileSeq || !tileDrag) return; // superseded by a newer move or a new analysis
@@ -704,17 +962,18 @@
     }
     const report = data.report || {};
     const available = Boolean(View.safeReportUrl(report.html_url));
+    $("downloadPdf").disabled = !View.safeReportUrl(report.pdf_url);
     $("downloadReport").disabled = !available;
     $("downloadReportJson").disabled = !View.safeReportUrl(report.json_url);
     $("reportNote").textContent = available ? `${report.retention || ""} Download link valid until ${report.expires_at_utc || "the retention period ends"}.` : "A report is not available for this result.";
   }
 
-  async function downloadReport(url) {
+  async function downloadReport(url, note = $("reportNote")) {
     const safe = View.safeReportUrl(url);
     if (!safe) return;
-    $("reportNote").classList.remove("error");
+    note.classList.remove("error");
     try {
-      const response = await fetch(safe, { cache: "no-store" });
+      const response = await api(safe, { cache: "no-store" });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         throw new Error(View.errorMessage(response.status, body));
@@ -722,8 +981,8 @@
       saveBlob(await response.blob(), View.reportFilename(safe));
       say("Report downloaded.");
     } catch (error) {
-      $("reportNote").textContent = error.message || "The report could not be downloaded.";
-      $("reportNote").classList.add("error");
+      note.textContent = error.message || "The report could not be downloaded.";
+      note.classList.add("error");
     }
   }
 
@@ -775,7 +1034,7 @@
     const body = new FormData();
     body.append("file", selectedFile);
     try {
-      const response = await fetch("/localize", { method: "POST", body, signal: controller.signal });
+      const response = await api("/localize", { method: "POST", body, signal: controller.signal });
       const data = await response.json().catch(() => ({}));
       if (version !== regionsVersion) return;
       if (!response.ok) throw new Error(View.errorMessage(response.status, data));
@@ -867,13 +1126,17 @@
   });
 
   // XMLHttpRequest rather than fetch: it reports real upload progress. The server's
-  // validation and detection run in one request, so that stage is shown as running only.
+  // queued mode returns a status URL while local mode completes in one request.
   function postImage(file) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       request = { abort: () => xhr.abort() };
       xhr.open("POST", "/analyze");
+      xhr.setRequestHeader("Authorization", authorization);
+      xhr.setRequestHeader("Prefer", "respond-async");
       xhr.responseType = "json";
+      xhr.timeout = 180000;
+      xhr.ontimeout = () => reject(new Error("The scanner did not respond in three minutes. Check recent scans before retrying."));
       xhr.upload.onprogress = event => { if (event.lengthComputable) setStage("upload", event.loaded / event.total); };
       xhr.upload.onload = () => setStage("analyze");
       xhr.onload = () => resolve({ status: xhr.status, body: xhr.response || {} });
@@ -885,8 +1148,54 @@
     });
   }
 
+  async function awaitScan(reply) {
+    if (reply.status !== 202) return reply;
+    const url = reply.body.status_url;
+    if (typeof url !== "string" || !/^\/jobs\/[a-f0-9]{32}$/.test(url)) {
+      throw new Error("Invalid job response.");
+    }
+    const controller = new AbortController();
+    request = controller;
+    const deadline = Date.now() + 15 * 60000;
+    while (Date.now() < deadline) {
+      if (controller.signal.aborted) throw new Error("Stopped waiting. The scan may still finish.");
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      const response = await api(url, { cache: "no-store", signal: controller.signal });
+      const body = await response.json();
+      if (!response.ok) return { status: response.status, body };
+      if (body.state === "completed") return { status: 200, body: body.result };
+      if (body.state === "failed") throw new Error(body.error || "Scan failed.");
+      if (!tools.running()) $("resultState").textContent = body.state === "queued" ? "QUEUED" : "PROCESSING";
+    }
+    throw new Error("Scan timed out. Check your job history before retrying.");
+  }
+
+  async function submitImage(file) {
+    if (identity.cloud) authorization = await identity.token();
+    if (!authorization) throw new Error("Sign in again.");
+    const { status, body } = await awaitScan(await postImage(file));
+    if (status === 401 && authorization) expireSession();
+    if (status < 200 || status >= 300) throw Object.assign(new Error(View.errorMessage(status, body)), {status});
+    return body;
+  }
+
+  async function scanBatchFile(file) {
+    if (request) throw new Error("Another scan is running.");
+    request = {abort() {}};
+    try {
+      const data = await submitImage(file);
+      if (!View.verdictView(data)) throw new Error("Incomplete result.");
+      if (!hasHistory) {
+        recent = View.rememberScan(recent,data,file.name,Date.now());
+        renderRecent();
+      }
+      return data;
+    } finally { request = null; }
+  }
+
   async function runAnalysis() {
     if (!selectedFile || request) return;
+    if (!authorization) return promptLogin(true);
     resetResults();
     show("uploadError", false);
     show("resultsEmpty", false);
@@ -897,22 +1206,34 @@
     request = { abort() {} };
     setBusy(true);
     try {
-      const { status, body } = await postImage(selectedFile);
-      if (status < 200 || status >= 300) throw new Error(View.errorMessage(status, body));
+      const body = await submitImage(selectedFile);
       setStage("result");
       renderResult(body);
+      if (body.history_saved === false) uploadError("Analysis complete. History could not be saved. Download your report now.");
+      if (!hasHistory) {
+        recent = View.rememberScan(recent, body, selectedFile.name, Date.now());
+        renderRecent();
+      }
     } catch (error) {
-      analysisError(error.message || "Could not reach the analysis service.");
+      if (error.name === "AbortError") {
+        resetResults();
+        $("emptyCopy").textContent = "Stopped waiting. The server may still complete this scan.";
+        say("Stopped waiting for the scan.");
+      } else {
+        analysisError(error.name === "TimeoutError" ? "The scanner took too long to respond. Check recent scans before retrying." : error.message || "Could not reach the analysis service.");
+      }
     } finally {
       stopElapsed();
       request = null;
       setBusy(false);
       if (result) $("sessionState").textContent = "Analysis complete";
+      if ($("jobHistory").open) refreshJobs();
     }
   }
   $("analyzeBtn").addEventListener("click", runAnalysis);
   $("retryAnalysis")?.addEventListener("click", runAnalysis);
   $("cancelAnalysis").addEventListener("click", () => request?.abort());
+  $("downloadPdf").onclick = () => downloadReport(result?.report?.pdf_url);
   $("downloadReport")?.addEventListener("click", () => downloadReport(result?.report?.html_url));
   $("downloadReportJson")?.addEventListener("click", () => downloadReport(result?.report?.json_url));
   $("downloadResult").addEventListener("click", () => {
@@ -921,12 +1242,58 @@
       `${(selectedFile?.name || "image").replace(/\.[^.]+$/, "")}-analysis.json`);
   });
 
+  async function refreshJobs() {
+    const list = $("jobRows"), note = $("jobMessage");
+    if (!$("jobHistory").open || $("refreshJobs").disabled) return;
+    $("refreshJobs").disabled = true;
+    list.replaceChildren();
+    note.textContent = "Loading your scans…";
+    try {
+      const response = await api("/jobs", {cache: "no-store", signal: AbortSignal.timeout(10000)});
+      if (!response.ok) throw new Error();
+      const items = await response.json();
+      note.textContent = items.length ? "Reports are available until expiry or eviction." : "No recent scans.";
+      for (const item of items) {
+        const row = document.createElement("li");
+        const label = document.createElement("span");
+        label.textContent = new Date(item.created_at).toLocaleString() + " · " + (item.verdict || item.state);
+        row.append(label);
+        if (item.state === "completed") {
+          for (const ext of ["html", "json"]) {
+            const url = View.safeReportUrl("/reports/" + item.analysis_id + "." + ext);
+            if (!url) continue;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "text-button";
+            button.textContent = ext.toUpperCase();
+            button.addEventListener("click", () => downloadReport(url, note));
+            row.append(button);
+          }
+        }
+        list.append(row);
+      }
+    } catch {
+      note.textContent = "Could not load recent scans. Refresh to retry.";
+    } finally {
+      $("refreshJobs").disabled = false;
+    }
+  }
+  $("jobHistory").addEventListener("toggle", refreshJobs);
+  $("refreshJobs").addEventListener("click", refreshJobs);
+
   async function refreshHealth() {
+    if ($("refreshHealth").disabled) return;
+    $("reconnect").disabled = true;
     $("refreshHealth").disabled = true;
     try {
-      const response = await fetch("/health", { signal: AbortSignal.timeout(10000) });
+      const response = await window.fetch("/health", { signal: AbortSignal.timeout(10000) });
       if (!response.ok) throw new Error("Service unavailable");
       const health = await response.json();
+      hasHistory = health.background_jobs === true;
+      show("recentScans", !hasHistory && recent.length > 0);
+      show("jobHistory", hasHistory && Boolean(authorization));
+      $("engineDot").className = health.degraded ? "limited" : "online";
+      $("engineText").textContent = health.degraded ? "Limited analysis" : "Scanner online";
       $("healthStatus").textContent = health.degraded ? "Limited analysis" : "Service online";
       $("healthDot").className = `live-dot ${health.degraded ? "limited" : "online"}`;
       const labels = View.healthLabels(health);
@@ -935,16 +1302,29 @@
       $("jpegHealth").textContent = labels.jpeg;
       if ($("jpegDctrHealth")) $("jpegDctrHealth").textContent = labels.jpegDctr;
       if ($("jpegCnnHealth")) $("jpegCnnHealth").textContent = labels.jpegCnn;
-      $("serviceNotice").textContent = "Statistical analysis is available. The spatial checkpoint is missing, so deep-learning scores and heatmaps are unavailable.";
+      show("reconnect", false);
+      $("serviceMessage").textContent = "Statistical analysis is available. The spatial checkpoint is missing, so deep-learning scores and heatmaps are unavailable.";
       show("serviceNotice", Boolean(health.degraded));
     } catch {
+      $("engineText").textContent = "Scanner offline";
+      $("engineDot").className = "offline";
       $("healthStatus").textContent = "Service offline";
       $("healthDot").className = "live-dot offline";
       for (const id of ["classicalHealth", "spatialHealth", "jpegHealth", "jpegDctrHealth", "jpegCnnHealth"]) if ($(id)) $(id).textContent = "Unknown";
-      $("serviceNotice").textContent = "The analysis service is unreachable. Check that the server is running, then refresh the service status.";
+      $("serviceMessage").textContent = "Scanner offline. You can preview an image and retry when the server is running.";
+      show("reconnect", true);
       show("serviceNotice", true);
-    } finally { $("refreshHealth").disabled = false; }
+    } finally {
+      $("refreshHealth").disabled = false;
+      $("reconnect").disabled = false;
+    }
   }
+  $("reconnect").addEventListener("click", refreshHealth);
+  window.addEventListener("online", refreshHealth);
+  window.addEventListener("offline", refreshHealth);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshHealth();
+  });
   $("refreshHealth").addEventListener("click", refreshHealth);
 
   // "Detector details" link opens the collapsed section it points to.
@@ -960,13 +1340,50 @@
     $("themeToggle").setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
     $("themeToggle").querySelector("use").setAttribute("href", dark ? "#sun" : "#moon");
   }
-  applyTheme(storedTheme());
+  applyTheme(storedTheme() || "dark");
   $("themeToggle").addEventListener("click", () => {
     const next = root.dataset.theme === "dark" || (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches) ? "light" : "dark";
     try { localStorage.setItem("stegoshield-theme", next); } catch { /* storage unavailable: choice lasts this visit */ }
     applyTheme(next);
   });
   refreshHealth();
+  window.setInterval(() => {
+    if (!document.hidden) refreshHealth();
+  }, 60000);
+  // A static projection of a sampled wave field. Redraw only on resize or theme change.
+  function drawField() {
+    const canvas = $("terrain"), w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = w*dpr; canvas.height = h*dpr;
+    const c = canvas.getContext("2d"), dark = root.dataset.theme === "dark";
+    c.scale(dpr,dpr);
+    const ink = dark ? "186,248,102" : "62,116,28";
+    const stroke = (alpha) => "rgba(" + ink + "," + alpha + ")";
+    for (let i=0;i<49;i++) {
+      const z = i/48;
+      c.beginPath();
+      for (let j=0;j<=170;j++) {
+        const u=j/170, x=w*u;
+        const wave = .16*Math.sin(7*u + z*3) + .055*Math.sin(15*u-z*4);
+        const peak = Math.exp(-Math.pow((u-.63-z*.09)/.155,2));
+        const y = h*(.52 + .43*z + wave - (.41-.30*z)*peak);
+        if (!j) c.moveTo(x,y); else c.lineTo(x,y);
+        if (j%2 === 0) {
+          c.fillStyle=stroke((.33+.6*peak)*(1-.4*z));
+          c.fillRect(x,y,1.4,1.4);
+        }
+      }
+      c.strokeStyle = stroke(.14+.17*(1-z)); c.lineWidth=.65; c.stroke();
+    }
+    for(const u of [.31,.62,.89]) {
+      const x=u*w,y=h*(u===.62?.20:u===.31?.53:.39);
+      c.strokeStyle=stroke(.55);c.lineWidth=1;c.beginPath();
+      c.moveTo(x-5,y);c.lineTo(x+5,y);c.moveTo(x,y-5);c.lineTo(x,y+5);c.stroke();
+    }
+  }
+  new ResizeObserver(drawField).observe($("terrain"));
+  $("themeToggle").addEventListener("click", drawField);
 
   // --- PWA Service Worker, Web Share Target & Install Support ---
   if ("serviceWorker" in navigator) {
@@ -977,30 +1394,50 @@
     });
   }
 
-  // Check for shared image received via Web Share Target API
+  // One-use local handoff. Sharing opens a preview and never starts a scan.
   async function checkForSharedImage() {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("shared") === "true") {
-      try {
-        const cache = await caches.open("stegoshield-shared-v1");
-        const response = await cache.match("/shared-image");
-        if (response) {
-          const blob = await response.blob();
-          const headerName = response.headers.get("X-File-Name");
-          const fileName = headerName ? decodeURIComponent(headerName) : "shared_image.png";
-          const file = new File([blob], fileName, { type: blob.type || "image/png" });
-          await cache.delete("/shared-image");
-          window.history.replaceState({}, document.title, window.location.pathname);
-          await selectFile(file);
-          say("Shared image loaded. Starting analysis…");
-          $("analyzeBtn")?.click();
-        }
-      } catch (err) {
-        console.warn("Could not retrieve shared image from cache:", err);
+    const id = new URLSearchParams(location.search).get("shared");
+    if (id !== null) window.history.replaceState({}, document.title, location.pathname);
+    if (!("caches" in window)) {
+      if (id !== null) uploadError("Image sharing is unavailable. Choose the image directly.");
+      return;
+    }
+    try {
+      const cache = await caches.open("stegoshield-shared-v1");
+      const valid = response => {
+        const sent = Number(response?.headers.get("X-Shared-At"));
+        return sent > 0 && sent <= Date.now() && Date.now() - sent < 300000;
+      };
+      for (const key of await cache.keys()) {
+        if (!valid(await cache.match(key))) await cache.delete(key);
       }
+      if (id === null) return;
+      if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) throw new Error();
+      const key = "/shared-image/" + id;
+      const response = await cache.match(key);
+      if (!valid(response) || !await cache.delete(key)) throw new Error();
+      const blob = await response.blob();
+      const name = decodeURIComponent(response.headers.get("X-File-Name"));
+      if (!selectedFile && !selectionVersion) await selectFile(new File([blob], name, {type:blob.type}));
+    } catch {
+      if (id !== null) uploadError("Shared image unavailable or expired. Choose one PNG, JPEG or BMP up to 20 MB.");
     }
   }
   checkForSharedImage();
+  if (identity.cloud) {
+    identity.restore().then(async session => {
+      if (!session || authorization || $("login").open) return;
+      const res = await window.fetch("/auth/me",{headers:{Authorization:session.token},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+      if (res.ok && !$("login").open && !authorization) {
+        accountName = session.name;
+        authorization = session.token;
+        syncProfile(true);
+        window.Personal.start(session.name,!selectedFile && tools.active()==="workspace" && !location.search);
+        $("accountLabel").textContent="Account";
+        if (tools.active()==="history") tools.loadHistory();
+      }
+    }).catch(()=>say("Sign in to connect to Firebase."));
+  }
 
   // PWA Install Prompt handling
   let deferredPrompt = null;

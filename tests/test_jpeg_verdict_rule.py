@@ -1,7 +1,7 @@
 """
 Policy "abstain-v4": a JPEG inside the validated DCTR scope (grayscale, standard quality 75,
 512 x 512, the fitted model) is decided by the DCTR score; any other JPEG stays UNCERTAIN.
-The shipped policy sets jpeg_decides_stego = false: the rule says CLEAN or UNCERTAIN, never STEGO.
+The shipped policy disables both JPEG thresholds and requires review for every JPEG.
 Covers the policy fields, decide(), analyze() wiring, the shipped file and the dashboard meter.
 """
 
@@ -153,19 +153,45 @@ def test_analyze_passes_the_dctr_score_into_the_decision(tmp_path, monkeypatch, 
     assert colour["verdict"] == dp.UNCERTAIN and colour["decision"]["jpeg_rule"]["problems"]
 
 
-def test_shipped_policy_is_v4_with_a_clean_only_jpeg_rule():
+def test_shipped_policy_requires_review_for_every_jpeg():
     policy, problem = dp.load_policy(SHIPPED)
     assert problem is None and policy.name.startswith("abstain-v4")
     assert policy.band_decides_stego is False and policy.stego_threshold == 0.4913   # v3 pixel rules kept
     assert policy.jpeg_decides_stego is False
     assert policy.jpeg_scope == SCOPE and len(policy.jpeg_model_sha256) == 64
-    assert 0 < policy.jpeg_clean_threshold <= policy.jpeg_stego_threshold < 1
+    assert policy.jpeg_clean_threshold is None and policy.jpeg_stego_threshold is None
     v = policy.jpeg_validation
     assert v["alpha"] == 0.01 and v["beta"] == 0.10 and v["test_once"]["clean"]["n"] == 2700
     assert v["test_once"]["stego"]["n"] == 8100 and v["val_in_sample"]["n_stego"] == 8109
     assert v["independent_clean"]["all"]["n"] == 1200
-    shipped_high = run(dp.with_overrides(policy, jpeg_model_sha256="a" * 64), dctr(0.999))
-    assert shipped_high["verdict"] == dp.UNCERTAIN                  # never STEGO from the JPEG score
+    for score in (0.0, 0.2735, 0.5, 1.0):
+        decision = run(policy, dctr(score, model_sha256=policy.jpeg_model_sha256))
+        assert decision["verdict"] == dp.UNCERTAIN
+        assert not decision["jpeg_rule"]["enabled"]
+        assert any(r["code"] == dp.UNSUPPORTED_INPUT for r in decision["reasons"])
+
+
+def test_shipped_policy_never_clears_when_spatial_model_missing():
+    policy, problem = dp.load_policy(SHIPPED)
+    assert problem is None
+    decision = dp.decide(policy, confidence=0.01, branch_scores={"classical": 0.01},
+                         payload={"evidence": 0.0}, image_size={"height": 512, "width": 512})
+    assert decision["verdict"] == dp.UNCERTAIN
+    assert any(r["code"] == dp.DETECTOR_UNAVAILABLE for r in decision["reasons"])
+
+
+@pytest.mark.requires_dataset
+@pytest.mark.parametrize("method", ["JUNIWARD", "UERD"])
+def test_previously_cleared_jpegs_require_review(method):
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+    from app.main import app
+    path = Path(PROJECT_ROOT, "data/raw/alaska_qf75_gray512/stego", method, "41593.jpg")
+    if not path.is_file():
+        pytest.skip("ALASKA regression sample unavailable")
+    response = TestClient(app).post("/analyze", files={"file": (path.name, path.read_bytes(), "image/jpeg")})
+    assert response.status_code == 200
+    assert response.json()["verdict"] == dp.UNCERTAIN
 
 
 def test_fit_rule_bounds_false_alarms_and_the_worst_method():

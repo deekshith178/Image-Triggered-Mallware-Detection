@@ -5,7 +5,7 @@
 (root => {
   const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // must match app/image_validation.py
   const ACCEPTED = /\.(png|jpe?g|bmp)$/i;
-  const REPORT_URL = /^\/reports\/req_[0-9]{13}_[0-9a-f]{12}\.(html|json)$/;
+  const REPORT_URL = /^\/reports\/req_[0-9]{13}_[0-9a-f]{12}\.(html|json|pdf)$/;
 
   const VERDICTS = {
     STEGO_DETECTED: {
@@ -35,7 +35,11 @@
     const view = data && VERDICTS[data.verdict];
     if (!view || !Number.isFinite(data.confidence) || !data.branch_results) return null;
     const override = data.verdict_override && data.verdict_override.applied ? data.verdict_override : null;
-    return { ...view, verdict: data.verdict, degraded: Boolean(data.degraded), override };
+    const jpegReview = data.verdict === "UNCERTAIN" && data.branch_results.jpeg_dl?.applicable;
+    const summary = jpegReview
+      ? "JPEG review required. Detector scores cannot confirm or rule out hidden data. If available, check the original file before JPEG compression."
+      : view.summary;
+    return { ...view, summary, verdict: data.verdict, degraded: Boolean(data.degraded), override };
   }
 
   const num = (value, digits = 3) => Number.isFinite(value) ? value.toFixed(digits) : "—";
@@ -88,8 +92,11 @@
       const isCnn = Boolean(ro.jpeg_cnn && ro.jpeg_cnn.available && Number.isFinite(ro.jpeg_cnn.threshold));
       const j = isCnn ? ro.jpeg_cnn : ro.jpeg_dctr;
       if (j && j.available && Number.isFinite(j.score) && Number.isFinite(j.threshold)) {
-        const scope = j.quality_in_training_range ? (isCnn ? `Trained on ALASKA2 colour quality-${j.jpeg_quality} JPEGs.` : "Validated on grayscale quality-75 JPEGs.")
-          : `JPEG quality ${j.jpeg_quality} was not in training, so this score is unvalidated.`;
+        if (!j.quality_in_training_range) {
+          return { kind: "jpeg", meter: false, title: "JPEG review required",
+            note: "This JPEG quality falls outside the training range. A threshold comparison would be unreliable." };
+        }
+        const scope = isCnn ? `Trained on ALASKA2 colour quality-${j.jpeg_quality} JPEGs.` : "Evaluated only on grayscale quality-75 JPEGs.";
         return meter({ kind: "jpeg", title: "JPEG detector score", value: j.score, threshold: j.threshold, max: 1,
           valueText: num(j.score, 2), markText: `threshold ${num(j.threshold, 2)}`,
           note: `${j.score >= j.threshold ? "Above" : "Below"} its threshold. ${jr.enabled ? "Information only: outside the scope where this detector decides." : "Information only: JPEG files get no verdict."} ${scope}` });
@@ -127,9 +134,9 @@
     const v = d.validation;
     const jv = jpeg && v && v.val_in_sample;
     const validated = jv && Number.isFinite(jv.stego_miss_rate)
-      ? `Validation on ALASKA (${jv.n_clean} clean / ${jv.n_stego} stego JPEGs): ${pct(jv.stego_miss_rate, 2)} of stego images scored below the no-stego line. Grayscale quality-75 only. Dataset rates, not the chance this result is wrong.`
+      ? `Validation on ALASKA (${jv.n_clean} clean / ${jv.n_stego} stego JPEGs): ${pct(jv.stego_miss_rate, 2)} of stego images scored below the no-stego line. Grayscale quality-75 only. Dataset rates, not the chance that this result is wrong.`
       : v && Number.isFinite(v.clean_false_alarm_rate) && Number.isFinite(v.stego_miss_rate)
-      ? `Validation (${v.n_clean ?? "?"} clean / ${v.n_stego ?? "?"} stego): ${pct(v.clean_false_alarm_rate, 2)} of clean images above the flag threshold, ${pct(v.stego_miss_rate, 2)} of stego images below the no-stego threshold. Dataset rates, not the chance this result is wrong.`
+      ? `Validation (${v.n_clean ?? "?"} clean / ${v.n_stego ?? "?"} stego): ${pct(v.clean_false_alarm_rate, 2)} of clean images above the flag threshold, ${pct(v.stego_miss_rate, 2)} of stego images below the no-stego threshold. Dataset rates, not the chance that this result is wrong.`
       : "These thresholds were not fitted on validation data, so no validated error rates are available.";
     const legacy = d.legacy && d.legacy.differs && VERDICTS[d.legacy.verdict] ? `Before the decision policy this image would have been: ${VERDICTS[d.legacy.verdict].label}.` : "";
     return {
@@ -156,6 +163,8 @@
 
   // Error text for an HTTP failure; prefers the server's own message.
   function errorMessage(status, body) {
+    if (status === 401) return "Your sign-in is no longer valid. Sign in again to continue.";
+    if (status === 429) return "Too many requests. Wait a minute before trying again.";
     if (body && typeof body.detail === "string" && body.detail) return body.detail;
     if (status === 413) return "This image is larger than the 20 MB limit.";
     if (status === 415) return "This file type is not supported. Use PNG, JPG or BMP.";
@@ -166,6 +175,16 @@
 
   // Only same-origin report paths with a server-generated ID are ever requested.
   const safeReportUrl = url => typeof url === "string" && REPORT_URL.test(url) ? url : null;
+  // Retain only the minimum needed to find a previous report in this tab.
+  function rememberScan(rows, data, filename, now) {
+    const html = safeReportUrl(data.report?.html_url);
+    const json = safeReportUrl(data.report?.json_url);
+    if (!html && !json) return rows;
+    const id = (html || json).split(".")[0];
+    const entry = { id, html, json, pdf: safeReportUrl(data.report?.pdf_url), filename, verdict: data.verdict, time: now,
+      expires: Date.parse(data.report.expires_at_utc) };
+    return [entry, ...rows.filter(row => row.id !== id)].slice(0, 20);
+  }
   const reportFilename = url => {
     const safe = safeReportUrl(url);
     return safe ? `stegoshield-report-${safe.split("/").pop()}` : null;
@@ -243,6 +262,7 @@
   }
 
   const api = { MAX_UPLOAD_BYTES, VERDICTS, checkFile, verdictView, decisionView, detectorSummary, healthLabels, degradedText, decisiveView, errorMessage, safeReportUrl, reportFilename, stageStates, num, clampTile, dragTile, tileCenteredAt, canMoveTile };
+  api.rememberScan = rememberScan;
   root.StegoView = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
