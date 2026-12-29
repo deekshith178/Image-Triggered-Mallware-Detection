@@ -55,7 +55,8 @@ def test_ready_loads_dctr_but_never_requires_it(tmp_path, monkeypatch):
 
 def test_services_panel_has_a_dctr_row():
     html = open(os.path.join(PROJECT_ROOT, "app", "static", "index.html"), encoding="utf-8").read()
-    assert 'id="jpegDctrHealth"' in html and "JPEG model (CNN)" in html
+    for detector, field in (("DCTR", "jpegDctrHealth"), ("CNN", "jpegCnnHealth")):
+        assert f'<dt>Report-only JPEG detector ({detector})</dt><dd id="{field}">' in html
     js = open(os.path.join(PROJECT_ROOT, "app", "static", "dashboard.js"), encoding="utf-8").read()
     assert "View.healthLabels(health)" in js and "Weights missing" not in js
 
